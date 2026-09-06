@@ -41,7 +41,7 @@ ${resume.productLeadership.map((item) => `- ${item}`).join("\n")}
 
 ` : ""}
 IMPACT
-${resume.accomplishments.map((item) => `- ${item.metric}: ${item.title}. ${item.description}`).join("\n")}
+${resume.accomplishments.filter((item) => item.show !== false).map((item) => `- ${item.metric}: ${item.title}. ${item.description}`).join("\n")}
 
 EXPERIENCE
 ${resume.experience
@@ -201,9 +201,9 @@ const renderHeader = () => `
   <header class="site-header">
     <a class="brand" href="#/" aria-label="Brian Flieck home">Brian Flieck <span>Creative Operations</span></a>
     <nav aria-label="Primary navigation">
-      <a href="#about">About</a>
-      <a href="#impact">Impact</a>
-      <a href="#experience">Experience</a>
+      ${shouldShowProfile(activeResume) ? `<a href="#about">About</a>` : ""}
+      ${activeResume.showAccomplishments !== false ? `<a href="#impact">Impact</a>` : ""}
+      ${activeResume.showExperience !== false ? `<a href="#experience">Experience</a>` : ""}
       <a href="#work">Work</a>
       <a href="#contact">Contact</a>
       <a class="nav-button" href="mailto:brianflieck@gmail.com">Get in touch</a>
@@ -341,13 +341,19 @@ const renderResumeSections = (resume) => `
   </section>
 `;
 
-const renderResumeDocument = (resume) => `
+const getReviewChange = (path) => jobAnalysis?.changes?.find((change) => change.path === path);
+const reviewValue = (path, fallback) => getReviewChange(path)?.after ?? fallback;
+const reviewAttributes = (path) => getReviewChange(path)
+  ? ` data-review-path="${escapeHtml(path)}" tabindex="0"`
+  : "";
+
+const renderResumeDocument = (resume, reviewMode = false) => `
   <section class="resume-document" aria-labelledby="resume-document-title">
     <header class="resume-document-hero">
       <div>
-        <p class="status-pill">Creative Operations & Technology Leader</p>
+        <p class="status-pill"${reviewMode ? reviewAttributes("title") : ""}>${escapeHtml(reviewMode ? reviewValue("title", resume.title) : resume.title)}</p>
         <h1 id="resume-document-title">${escapeHtml(resume.name.first)} ${escapeHtml(resume.name.last)}</h1>
-        <p>${escapeHtml(resume.headline)}</p>
+        <p${reviewMode ? reviewAttributes("headline") : ""}>${escapeHtml(reviewMode ? reviewValue("headline", resume.headline) : resume.headline)}</p>
       </div>
       <div class="resume-contact-card">
         ${resume.contact.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}
@@ -358,8 +364,8 @@ const renderResumeDocument = (resume) => `
       shouldShowProfile(resume)
         ? `<section class="resume-document-section">
             <p class="section-kicker">Profile</p>
-            <h2>${escapeHtml(resume.profileTitle)}</h2>
-            <p class="section-lede">${escapeHtml(resume.profile)}</p>
+            <h2${reviewMode ? reviewAttributes("profileTitle") : ""}>${escapeHtml(reviewMode ? reviewValue("profileTitle", resume.profileTitle) : resume.profileTitle)}</h2>
+            <p class="section-lede"${reviewMode ? reviewAttributes("profile") : ""}>${escapeHtml(reviewMode ? reviewValue("profile", resume.profile) : resume.profile)}</p>
           </section>`
         : ""
     }
@@ -369,7 +375,7 @@ const renderResumeDocument = (resume) => `
         ? `<section class="resume-document-section">
             <p class="section-kicker">Product Leadership</p>
             <ul class="resume-leadership-list">
-              ${resume.productLeadership.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}
+              ${resume.productLeadership.map((item, index) => `<li${reviewMode ? reviewAttributes(`productLeadership.${index}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`productLeadership.${index}`, item) : item)}</li>`).join("")}
             </ul>
           </section>`
         : ""
@@ -381,11 +387,11 @@ const renderResumeDocument = (resume) => `
         ${resume.accomplishments
           .slice(0, 6)
           .map(
-            (item) => `
+            (item, index) => `
               <article>
-                <strong>${escapeHtml(item.metric)}</strong>
-                <h3>${escapeHtml(item.title)}</h3>
-                <p>${escapeHtml(item.description)}</p>
+                <strong${reviewMode ? reviewAttributes(`accomplishments.${index}.metric`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.metric`, item.metric) : item.metric)}</strong>
+                <h3${reviewMode ? reviewAttributes(`accomplishments.${index}.title`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.title`, item.title) : item.title)}</h3>
+                <p${reviewMode ? reviewAttributes(`accomplishments.${index}.description`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.description`, item.description) : item.description)}</p>
               </article>
             `,
           )
@@ -393,17 +399,25 @@ const renderResumeDocument = (resume) => `
       </div>
     </section>
 
-    <section class="resume-document-section resume-document-grid">
-      <aside>
+    <section class="resume-document-section">
+      <div>
+        <p class="section-kicker">Experience</p>
+        <div class="resume-timeline">
+          ${resume.experience.map((job, jobIndex) => `<article><div><h3><span${reviewMode ? reviewAttributes(`experience.${jobIndex}.role`) : ""}>${escapeHtml(reviewMode ? reviewValue(`experience.${jobIndex}.role`, job.role) : job.role)}</span> <span>· ${escapeHtml(job.company)}</span></h3><p>${escapeHtml(job.dates)}</p></div><ul>${job.bullets.map((bullet, bulletIndex) => `<li${reviewMode ? reviewAttributes(`experience.${jobIndex}.bullets.${bulletIndex}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`experience.${jobIndex}.bullets.${bulletIndex}`, bullet) : bullet)}</li>`).join("")}</ul></article>`).join("")}
+        </div>
+        <div class="resume-early-career">${resume.earlyCareer.map((item) => `<p><strong>${escapeHtml(item.company)}</strong> ${escapeHtml(item.details)}</p>`).join("")}</div>
+      </div>
+    </section>
+
+    <section class="resume-document-section resume-supporting">
+      <div>
         <p class="section-kicker">Skills</p>
         ${resume.skills
           .map(
-            (group) => `
+            (group, groupIndex) => `
               <div class="resume-skill-block">
-                <h3>${escapeHtml(group.group)}</h3>
-                <div class="tag-cloud">
-                  ${group.items.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}
-                </div>
+                <h3${reviewMode ? reviewAttributes(`skills.${groupIndex}.group`) : ""}>${escapeHtml(reviewMode ? reviewValue(`skills.${groupIndex}.group`, group.group) : group.group)}</h3>
+                <p>${group.items.map((item, itemIndex) => `<span${reviewMode ? reviewAttributes(`skills.${groupIndex}.items.${itemIndex}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`skills.${groupIndex}.items.${itemIndex}`, item) : item)}</span>`).join(" · ")}</p>
               </div>
             `,
           )
@@ -422,36 +436,13 @@ const renderResumeDocument = (resume) => `
             )
             .join("")}
         </div>
-      </aside>
-
-      <div>
-        <p class="section-kicker">Experience</p>
-        <div class="resume-timeline">
-          ${resume.experience
-            .map(
-              (job) => `
-                <article>
-                  <div>
-                    <h3>${escapeHtml(job.role)} <span>· ${escapeHtml(job.company)}</span></h3>
-                    <p>${escapeHtml(job.dates)}</p>
-                  </div>
-                  <ul>${job.bullets.map((bullet) => `<li>${escapeHtml(bullet)}</li>`).join("")}</ul>
-                </article>
-              `,
-            )
-            .join("")}
-        </div>
-        <div class="resume-early-career">
-          ${resume.earlyCareer
-            .map((item) => `<p><strong>${escapeHtml(item.company)}</strong> ${escapeHtml(item.details)}</p>`)
-            .join("")}
-        </div>
       </div>
     </section>
+    ${reviewMode && jobAnalysis?.changes?.length ? `<div class="ai-review-bubble" hidden></div>` : ""}
   </section>
 `;
 
-const renderPdfResumeDocument = (resume) => `
+const renderDecorativePdfResumeDocument = (resume) => `
   <section class="pdf-resume" aria-labelledby="pdf-resume-title">
     <header class="pdf-resume-header">
       <div>
@@ -624,7 +615,7 @@ const renderHome = () => `
       ${homeMetrics.map(([label, value]) => `<article><p>${label}</p><strong>${value}</strong></article>`).join("")}
     </section>
 
-    <section class="content-band" id="about">
+    ${shouldShowProfile(activeResume) ? `<section class="content-band" id="about">
       <p class="section-kicker">About</p>
       <h2>How I help creative organizations perform at scale.</h2>
       <p class="section-lede">
@@ -644,14 +635,14 @@ const renderHome = () => `
           )
           .join("")}
       </div>
-    </section>
+    </section>` : ""}
 
-    <section class="content-band" id="impact">
+    ${activeResume.showAccomplishments !== false ? `<section class="content-band" id="impact">
       <p class="section-kicker">Impact</p>
       <h2>Results driven through process, workflow, and operational transformation.</h2>
       <p class="section-lede">Selected numbers from the systems and teams I've led. Details and references available on request.</p>
       <div class="metric-grid">
-        ${impactMetrics
+        ${impactMetricOrder.map((metric) => activeResume.accomplishments.find((item) => item.metric === metric && item.show !== false)).filter(Boolean)
           .map(
             (item) => `
               <article>
@@ -663,18 +654,18 @@ const renderHome = () => `
           )
           .join("")}
       </div>
-    </section>
+    </section>` : ""}
 
-    <section class="content-band experience-band" id="experience">
+    ${activeResume.showExperience !== false ? `<section class="content-band experience-band" id="experience">
       <p class="section-kicker">Experience</p>
       <h2>Leadership experience across creative operations, studio management, and workflow transformation.</h2>
-      <div class="experience-layout">
-        <aside>
+      <div class="experience-layout ${activeResume.showSkills === false ? "without-focus" : ""}">
+        ${activeResume.showSkills !== false ? `<aside>
           <h3>Core Focus Areas</h3>
           <div class="tag-cloud">
-            ${focusAreas.map((item) => `<span>${escapeHtml(item)}</span>`).join("")}
+            ${activeResume.skills.flatMap((group) => group.items).map((item) => `<span>${escapeHtml(item)}</span>`).join("")}
           </div>
-        </aside>
+        </aside>` : ""}
         <div class="timeline-cards">
           ${activeResume.experience
             .map(
@@ -692,7 +683,7 @@ const renderHome = () => `
           <p class="history-note">Full work history available on request — <a href="#contact">get in touch</a>.</p>
         </div>
       </div>
-    </section>
+    </section>` : ""}
 
     <section class="content-band" id="work">
       <p class="section-kicker">Selected Work</p>
@@ -736,6 +727,26 @@ const renderHome = () => `
     <span>© 2026 Brian Flieck</span>
     <span>Creative Operations & Technology · Coatesville, PA</span>
   </footer>
+`;
+
+const renderResumeHome = () => `
+  ${renderHeader()}
+  <main class="public-resume">
+    ${renderResumeDocument(activeResume)}
+    <section class="resume-projects" id="work">
+      <p class="section-kicker">Selected work</p>
+      <h2>Workflow transformations and operational solutions</h2>
+      <div class="work-matrix">
+        ${workCards.map((project) => `<a href="#project/${project.slug}"><p>${escapeHtml(project.category)}</p><h3>${escapeHtml(project.title)}</h3><span>${escapeHtml(project.summary)}</span></a>`).join("")}
+      </div>
+    </section>
+    <section class="resume-contact" id="contact">
+      <p class="section-kicker">Contact</p>
+      <h2>Let’s improve how creative work gets planned, produced, and delivered.</h2>
+      <div class="hero-actions"><a class="button" href="mailto:brianflieck@gmail.com">Email Brian</a><a class="button ghost" href="#resume-print">Print resume</a><a class="button ghost" href="${resumeTextUrl}" download>Download TXT</a></div>
+    </section>
+  </main>
+  <footer class="site-footer"><span>© 2026 Brian Flieck</span><span>Creative Operations & Technology · Coatesville, PA</span></footer>
 `;
 
 const projectCards = projectGroups
@@ -803,6 +814,52 @@ const renderProject = (project) => `
   </main>
 `;
 
+const renderPdfResumeDocument = (resume, reviewMode = false) => {
+  return `
+    <article class="reference-resume" aria-labelledby="pdf-resume-title">
+      <header class="reference-resume-header">
+        <h1 id="pdf-resume-title">${escapeHtml(resume.name.first)} ${escapeHtml(resume.name.last)}</h1>
+        <p class="reference-title"${reviewMode ? reviewAttributes("title") : ""}>${escapeHtml(reviewMode ? reviewValue("title", resume.title) : resume.title)}</p>
+        <p class="reference-contact">${resume.contact.map((item) => escapeHtml(item)).join(" <span>|</span> ")}</p>
+      </header>
+      ${shouldShowProfile(resume) ? `<section class="reference-section">
+        <h2>Professional Summary</h2>
+        <p${reviewMode ? reviewAttributes(shouldShowProfile(resume) ? "profile" : "headline") : ""}>${escapeHtml(reviewMode ? reviewValue(shouldShowProfile(resume) ? "profile" : "headline", shouldShowProfile(resume) ? resume.profile : resume.headline) : (shouldShowProfile(resume) ? resume.profile : resume.headline))}</p>
+      </section>` : ""}
+      ${resume.showProductLeadership !== false && resume.productLeadership?.length ? `<section class="reference-section reference-leadership"><h2>Product Leadership</h2><ul>${resume.productLeadership.map((item, index) => `<li${reviewMode ? reviewAttributes(`productLeadership.${index}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`productLeadership.${index}`, item) : item)}</li>`).join("")}</ul></section>` : ""}
+      ${resume.showSkills !== false ? `<section class="reference-section">
+        <h2>Core Expertise</h2>
+        <p class="reference-expertise">${resume.skills.flatMap((group, groupIndex) => group.items.map((item, itemIndex) => `<span${reviewMode ? reviewAttributes(`skills.${groupIndex}.items.${itemIndex}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`skills.${groupIndex}.items.${itemIndex}`, item) : item)}</span>`)).join(" <b>•</b> ")}</p>
+      </section>` : ""}
+      ${resume.showAccomplishments !== false ? `<section class="reference-section reference-accomplishments">
+        <h2>Selected Accomplishments</h2>
+        <div class="reference-accomplishment-list">
+          ${resume.accomplishments.map((item, index) => item.show === false ? "" : `
+            <article>
+              <strong${reviewMode ? reviewAttributes(`accomplishments.${index}.metric`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.metric`, item.metric) : item.metric)}</strong>
+              <p><b${reviewMode ? reviewAttributes(`accomplishments.${index}.title`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.title`, item.title) : item.title)}.</b> <span${reviewMode ? reviewAttributes(`accomplishments.${index}.description`) : ""}>${escapeHtml(reviewMode ? reviewValue(`accomplishments.${index}.description`, item.description) : item.description)}</span></p>
+            </article>`).join("")}
+        </div>
+      </section>` : ""}
+      ${resume.showExperience !== false || resume.showEarlyCareer !== false ? `<section class="reference-section reference-experience">
+        <h2>Professional Experience</h2>
+        ${resume.showExperience !== false ? resume.experience.map((job, jobIndex) => `
+          <article class="reference-job">
+            <div class="reference-job-heading">
+              <div><h3>${escapeHtml(job.company)}</h3><h4${reviewMode ? reviewAttributes(`experience.${jobIndex}.role`) : ""}>${escapeHtml(reviewMode ? reviewValue(`experience.${jobIndex}.role`, job.role) : job.role)}</h4></div>
+              <p>${escapeHtml(job.dates)}</p>
+            </div>
+            <ul>${job.bullets.map((bullet, bulletIndex) => `<li${reviewMode ? reviewAttributes(`experience.${jobIndex}.bullets.${bulletIndex}`) : ""}>${escapeHtml(reviewMode ? reviewValue(`experience.${jobIndex}.bullets.${bulletIndex}`, bullet) : bullet)}</li>`).join("")}</ul>
+          </article>`).join("") : ""}
+        ${resume.showEarlyCareer !== false ? resume.earlyCareer.map((item) => {
+          const [role, dates] = item.details.split(/,\s*(?=\d{4})/);
+          return `<article class="reference-job reference-early-job"><div class="reference-job-heading"><div><h3>${escapeHtml(item.company)}</h3><h4>${escapeHtml(role)}</h4></div><p>${escapeHtml(dates || "")}</p></div></article>`;
+        }).join("") : ""}
+      </section>` : ""}
+      ${reviewMode && jobAnalysis?.changes?.length ? `<div class="ai-review-bubble" hidden></div>` : ""}
+    </article>`;
+};
+
 const renderPrintResume = () => `
   <main class="print-shell">
     <div class="print-actions">
@@ -863,13 +920,10 @@ const renderJobSuggestions = () => {
   const changes = jobAnalysis.changes || [];
   return `
     <div class="job-analysis-results">
-      <h3>Review ${changes.length} suggested ${changes.length === 1 ? "change" : "changes"}</h3>
+      <h3>AI Review · ${changes.length} proposed ${changes.length === 1 ? "change" : "changes"}</h3>
       <p>${escapeHtml(jobAnalysis.result.summary)}</p>
       <ul class="keyword-list">${jobAnalysis.result.keywords.map((keyword) => `<li>${escapeHtml(keyword)}</li>`).join("")}</ul>
-      <div class="suggestion-actions">
-        <button class="button ghost" data-action="select-suggestions" type="button">Select All</button>
-        <button class="button ghost" data-action="clear-suggestions" type="button">Clear</button>
-      </div>
+      <p class="job-analysis-note">Proposals are highlighted inline in the resume preview. Select a highlight to compare, accept, reject, or edit it.</p>
       <div class="suggestion-list">
         ${changes.length ? changes.map((change) => `
           <article class="suggestion-card">
@@ -891,8 +945,7 @@ const renderJobSuggestions = () => {
             </div>
           </article>`).join("") : `<p class="no-suggestions">The analysis found relevant keywords, but it did not recommend changing the résumé wording.</p>`}
       </div>
-      ${changes.length ? `<button class="button" data-action="apply-job-draft" type="button">Apply Selected Changes</button>` : ""}
-      <p class="job-analysis-note">Only checked changes are applied. Nothing is published until you use Publish.</p>
+      <p class="job-analysis-note">Your master resume and browser draft remain unchanged until you accept a proposal. Publishing is still a separate action.</p>
     </div>`;
 };
 
@@ -935,7 +988,7 @@ const renderResumeEditor = () => `
     <section class="editor-grid">
       <form class="editor-panel editor-resume" id="resume-form">
         <fieldset class="editor-resume-core">
-          <legend>Core</legend>
+          <legend>Header</legend>
           <div class="editor-resume-hero">
             <div>
               <label>Professional Title <input name="title" value="${escapeHtml(activeResume.title)}"></label>
@@ -943,43 +996,33 @@ const renderResumeEditor = () => `
                 <label>First Name <input name="name.first" value="${escapeHtml(activeResume.name.first)}"></label>
                 <label>Last Name <input name="name.last" value="${escapeHtml(activeResume.name.last)}"></label>
               </div>
-              <label>Headline <textarea name="headline" rows="5">${escapeHtml(activeResume.headline)}</textarea></label>
+              <label>Alternate Summary <textarea name="headline" rows="5">${escapeHtml(activeResume.headline)}</textarea></label>
             </div>
             <label class="editor-contact-field">Contact Lines <textarea name="contact" rows="8">${escapeHtml(toLines(activeResume.contact))}</textarea></label>
           </div>
         </fieldset>
 
         <fieldset class="editor-resume-profile">
-          <legend>Profile</legend>
-          <div class="toggle-group" role="radiogroup" aria-label="Profile section visibility">
-            <label>
-              <input name="showProfile" type="radio" value="true" ${activeResume.showProfile !== false ? "checked" : ""}>
-              <span>Keep Profile</span>
-            </label>
-            <label>
-              <input name="showProfile" type="radio" value="false" ${activeResume.showProfile === false ? "checked" : ""}>
-              <span>Leave Out</span>
-            </label>
-          </div>
-          <label>Profile Title <textarea name="profileTitle" rows="3">${escapeHtml(activeResume.profileTitle)}</textarea></label>
-          <label>Profile Copy <textarea name="profile" rows="5">${escapeHtml(activeResume.profile)}</textarea></label>
+          <legend>Professional Summary</legend>
+          <label class="section-visibility"><input name="showProfile" type="checkbox" value="true" ${activeResume.showProfile !== false ? "checked" : ""}><span>Show in resume</span></label>
+          <label>Summary Heading / Internal Label <textarea name="profileTitle" rows="2">${escapeHtml(activeResume.profileTitle)}</textarea></label>
+          <label>Summary <textarea name="profile" rows="6">${escapeHtml(activeResume.profile)}</textarea></label>
         </fieldset>
 
         <fieldset class="editor-resume-leadership">
-          <legend>Product Leadership</legend>
-          <label class="checkbox-label">
-            <input name="showProductLeadership" type="checkbox" value="true" ${activeResume.showProductLeadership !== false ? "checked" : ""}>
-            Show Product Leadership section
-          </label>
+          <legend>Supporting Content · Product Leadership</legend>
+          <label class="section-visibility"><input name="showProductLeadership" type="checkbox" value="true" ${activeResume.showProductLeadership !== false ? "checked" : ""}><span>Show in resume</span></label>
           <label>Bullets <textarea name="productLeadership" rows="7">${escapeHtml(toLines(activeResume.productLeadership ?? []))}</textarea></label>
         </fieldset>
 
         <fieldset class="editor-resume-impact">
-          <legend>Accomplishments</legend>
+          <legend>Selected Accomplishments</legend>
+          <label class="section-visibility"><input name="showAccomplishments" type="checkbox" value="true" ${activeResume.showAccomplishments !== false ? "checked" : ""}><span>Show in resume</span></label>
           ${activeResume.accomplishments
             .map(
               (item, index) => `
                 <div class="editor-card">
+                  <label class="section-visibility metric-visibility"><input name="accomplishments.${index}.show" type="checkbox" value="true" ${item.show !== false ? "checked" : ""}><span>Show this metric</span></label>
                   <label>Metric <input name="accomplishments.${index}.metric" value="${escapeHtml(item.metric)}"></label>
                   <label>Title <input name="accomplishments.${index}.title" value="${escapeHtml(item.title)}"></label>
                   <label>Description <textarea name="accomplishments.${index}.description" rows="3">${escapeHtml(item.description)}</textarea></label>
@@ -990,7 +1033,8 @@ const renderResumeEditor = () => `
         </fieldset>
 
         <fieldset class="editor-resume-experience">
-          <legend>Experience</legend>
+          <legend>Professional Experience</legend>
+          <label class="section-visibility"><input name="showExperience" type="checkbox" value="true" ${activeResume.showExperience !== false ? "checked" : ""}><span>Show in resume</span></label>
           ${activeResume.experience
             .map(
               (job, index) => `
@@ -1005,8 +1049,15 @@ const renderResumeEditor = () => `
             .join("")}
         </fieldset>
 
+        <fieldset class="editor-resume-early-career">
+          <legend>Early Career</legend>
+          <label class="section-visibility"><input name="showEarlyCareer" type="checkbox" value="true" ${activeResume.showEarlyCareer !== false ? "checked" : ""}><span>Show in resume</span></label>
+          ${activeResume.earlyCareer.map((item, index) => `<div class="editor-card"><label>Company <input name="earlyCareer.${index}.company" value="${escapeHtml(item.company)}"></label><label>Role and Dates <input name="earlyCareer.${index}.details" value="${escapeHtml(item.details)}"></label></div>`).join("")}
+        </fieldset>
+
         <fieldset class="editor-resume-skills">
-          <legend>Skills</legend>
+          <legend>Core Expertise</legend>
+          <label class="section-visibility"><input name="showSkills" type="checkbox" value="true" ${activeResume.showSkills !== false ? "checked" : ""}><span>Show in resume</span></label>
           ${activeResume.skills
             .map(
               (group, index) => `
@@ -1024,7 +1075,8 @@ const renderResumeEditor = () => `
         <div class="editor-preview-heading">
           <p class="section-kicker">Resume Preview</p>
         </div>
-        ${renderResumeDocument(activeResume)}
+        ${jobAnalysis?.changes?.length ? `<div class="ai-review-mode-banner"><strong>AI Review mode</strong><span>${jobAnalysis.changes.length} unreviewed changes · select highlighted text to review</span></div>` : ""}
+        ${renderPdfResumeDocument(activeResume, Boolean(jobAnalysis?.changes?.length))}
       </aside>
     </section>
 
@@ -1036,7 +1088,7 @@ const setPathValue = (target, path, value) => {
   const parts = path.split(".");
   const last = parts.pop();
   const parent = parts.reduce((obj, part) => obj[part], target);
-  if (path === "showProductLeadership" || path === "showProfile") {
+  if (path.startsWith("show") || last === "show") {
     parent[last] = value === "true";
     return;
   }
@@ -1052,7 +1104,8 @@ const syncResumeFromForm = () => {
   if (!form) return;
 
   const nextResume = structuredClone(activeResume);
-  nextResume.showProductLeadership = false;
+  ["showProfile", "showSkills", "showAccomplishments", "showExperience", "showEarlyCareer", "showProductLeadership"].forEach((key) => { nextResume[key] = false; });
+  nextResume.accomplishments.forEach((item) => { item.show = false; });
   new FormData(form).forEach((value, key) => setPathValue(nextResume, key, value));
   activeResume = nextResume;
 };
@@ -1180,6 +1233,71 @@ const applyJobDraft = () => {
   document.querySelector(".publish-status").textContent = `${chosen.length} selected AI ${chosen.length === 1 ? "change" : "changes"} applied to your browser draft. Review before publishing.`;
 };
 
+const applyReviewValue = (path, value) => {
+  const parts = path.split(".");
+  const last = parts.pop();
+  const parent = parts.reduce((target, part) => target?.[part], activeResume);
+  if (!parent) return;
+  if (value === undefined && Array.isArray(parent)) parent.splice(Number(last), 1);
+  else parent[last] = value;
+};
+
+const refreshReviewEditor = (message) => {
+  if (jobAnalysis && !jobAnalysis.changes.length) jobAnalysis = null;
+  document.querySelector("#app").innerHTML = renderResumeEditor();
+  bindEditor();
+  if (message) document.querySelector(".publish-status").textContent = message;
+};
+
+const resolveReviewChange = (path, action) => {
+  const change = getReviewChange(path);
+  if (!change) return;
+  if (action === "accept") {
+    applyReviewValue(path, change.after);
+    saveDraft();
+  }
+  jobAnalysis.changes = jobAnalysis.changes.filter((item) => item.id !== change.id);
+  refreshReviewEditor(action === "accept" ? "AI change accepted into your local draft. The published master is unchanged." : "AI change rejected. Your resume was not changed.");
+};
+
+const showReviewBubble = (target) => {
+  const change = getReviewChange(target.dataset.reviewPath);
+  const bubble = document.querySelector(".ai-review-bubble");
+  if (!change || !bubble) return;
+  bubble.hidden = false;
+  bubble.dataset.path = change.path;
+  bubble.innerHTML = `<p class="review-label">${escapeHtml(change.label)}</p><div><small>Before</small><p>${renderSuggestionValue(change.before, "Nothing")}</p></div><div><small>After</small><p>${renderSuggestionValue(change.after, "Remove")}</p></div><div class="review-actions"><button type="button" data-review-action="accept">Accept</button><button type="button" data-review-action="reject">Reject</button><button type="button" data-review-action="edit">Edit</button></div>`;
+  const rect = target.getBoundingClientRect();
+  const bubbleWidth = Math.min(380, window.innerWidth - 24);
+  bubble.style.width = `${bubbleWidth}px`;
+  bubble.style.left = `${Math.max(12, Math.min(window.innerWidth - bubbleWidth - 12, rect.left))}px`;
+  bubble.style.top = `${Math.min(window.innerHeight - 24, rect.bottom + 10)}px`;
+};
+
+const bindReviewMode = () => {
+  document.querySelectorAll("[data-review-path]").forEach((target) => {
+    target.addEventListener("mouseenter", () => showReviewBubble(target));
+    target.addEventListener("click", (event) => { event.stopPropagation(); showReviewBubble(target); });
+    target.addEventListener("focus", () => showReviewBubble(target));
+  });
+  document.querySelector(".ai-review-bubble")?.addEventListener("click", (event) => {
+    const action = event.target.closest("[data-review-action]")?.dataset.reviewAction;
+    const path = event.currentTarget.dataset.path;
+    if (!action || !path) return;
+    if (action === "edit") {
+      const change = getReviewChange(path);
+      const edited = window.prompt("Edit the proposed text before accepting it.", change?.after ?? "");
+      if (edited === null) return;
+      applyReviewValue(path, edited.trim());
+      saveDraft();
+      jobAnalysis.changes = jobAnalysis.changes.filter((item) => item.id !== change.id);
+      refreshReviewEditor("Edited AI change accepted into your local draft. The published master is unchanged.");
+      return;
+    }
+    resolveReviewChange(path, action);
+  });
+};
+
 const bindEditor = () => {
   const form = document.querySelector("#resume-form");
   form?.addEventListener("input", () => {
@@ -1189,7 +1307,7 @@ const bindEditor = () => {
       <div class="editor-preview-heading">
         <p class="section-kicker">Resume Preview</p>
       </div>
-      ${renderResumeDocument(activeResume)}
+      ${renderPdfResumeDocument(activeResume, Boolean(jobAnalysis?.changes?.length))}
     `;
   });
 
@@ -1211,6 +1329,7 @@ const bindEditor = () => {
     const count = document.querySelectorAll('input[name="job-suggestion"]:checked').length;
     document.querySelector(".job-analysis-status").textContent = `${count} ${count === 1 ? "change" : "changes"} selected.`;
   }));
+  bindReviewMode();
 };
 
 const bindHiddenEditorTrigger = () => {

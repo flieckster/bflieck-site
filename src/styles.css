@@ -15,6 +15,105 @@
   --black: #0a0f16;
 }
 
+/* Clean single-column resume and inline AI review */
+.public-resume {
+  width: min(920px, calc(100% - 32px));
+  margin: 40px auto 80px;
+  overflow: visible;
+}
+
+.resume-document {
+  width: 100%;
+  max-width: 880px;
+  margin-inline: auto;
+  padding: clamp(34px, 6vw, 72px);
+  border: 1px solid rgba(28, 39, 51, .14);
+  border-radius: 3px;
+  background: #fbfaf7;
+  color: #17202a;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .24);
+}
+
+.resume-document-hero {
+  grid-template-columns: 1fr;
+  gap: 22px;
+}
+
+.resume-contact-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.resume-document-section { padding-block: 32px; }
+.resume-document-section + .resume-document-section { border-top: 1px solid rgba(28, 39, 51, .14); }
+.resume-impact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.resume-document-grid { grid-template-columns: 1fr; }
+.resume-supporting { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+.resume-skill-block p { margin: 0; color: #4d5965; line-height: 1.75; }
+.resume-projects, .resume-contact { padding: 72px 0; }
+.resume-projects h2, .resume-contact h2 { max-width: 700px; font-size: clamp(30px, 5vw, 54px); line-height: 1.05; }
+
+.ai-review-mode-banner {
+  position: sticky;
+  top: 78px;
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 12px 16px;
+  border: 1px solid rgba(64, 170, 126, .45);
+  border-radius: 8px;
+  background: #eaf8f0;
+  color: #164a32;
+  font-size: 12px;
+}
+
+[data-review-path] {
+  border-radius: 3px;
+  background: linear-gradient(transparent 8%, #d7f4e4 8%, #d7f4e4 94%, transparent 94%);
+  box-shadow: 0 0 0 2px rgba(44, 158, 105, .2);
+  cursor: pointer;
+  transition: box-shadow .15s ease, background .15s ease;
+}
+
+[data-review-path]:hover, [data-review-path]:focus-visible {
+  outline: none;
+  background: #c7efd9;
+  box-shadow: 0 0 0 3px rgba(44, 158, 105, .38);
+}
+
+.ai-review-bubble {
+  position: fixed;
+  z-index: 100;
+  max-height: min(520px, calc(100vh - 24px));
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid #cbd5df;
+  border-radius: 12px;
+  background: #fff;
+  color: #17202a;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .28);
+}
+
+.ai-review-bubble .review-label { margin-bottom: 12px; font-weight: 800; }
+.ai-review-bubble > div { padding: 10px; border-radius: 7px; background: #f4f6f8; }
+.ai-review-bubble > div + div { margin-top: 8px; background: #eaf8f0; }
+.ai-review-bubble small { color: #64717d; font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+.ai-review-bubble p { margin: 4px 0 0; white-space: pre-wrap; }
+.ai-review-bubble .review-actions { display: flex; gap: 8px; padding: 10px 0 0; background: transparent; }
+.ai-review-bubble button { padding: 8px 12px; border: 1px solid #253340; border-radius: 999px; background: #fff; color: #17202a; font-weight: 800; cursor: pointer; }
+.ai-review-bubble button:first-child { border-color: #176b47; background: #176b47; color: #fff; }
+
+@media (max-width: 700px) {
+  .resume-impact-grid, .resume-supporting { grid-template-columns: 1fr; }
+  .ai-review-mode-banner { align-items: flex-start; flex-direction: column; }
+}
+
 * {
   box-sizing: border-box;
 }
@@ -1075,6 +1174,8 @@ nav {
   gap: 56px;
   margin-top: 42px;
 }
+
+.experience-layout.without-focus { grid-template-columns: 1fr; }
 
 .tag-cloud {
   display: flex;
@@ -2534,4 +2635,233 @@ nav {
   .resume-education article {
     break-inside: avoid;
   }
+}
+
+/* Reference-aligned editor: document order on the left, matching export on the right. */
+@media screen {
+  .editor-grid {
+    grid-template-columns: minmax(460px, .82fr) minmax(560px, 1.18fr);
+    align-items: start;
+    gap: 24px;
+  }
+
+  .editor-panel.editor-resume {
+    display: flex;
+    flex-direction: column;
+    padding: 18px;
+    border: 1px solid #d5d9de;
+    border-radius: 4px;
+    background: #f7f7f5;
+  }
+
+  .editor-resume-core { order: 1; }
+  .editor-resume-profile { order: 2; }
+  .editor-resume-skills { order: 3; }
+  .editor-resume-impact { order: 4; }
+  .editor-resume-experience { order: 5; }
+  .editor-resume-early-career { order: 6; }
+  .editor-resume-leadership { order: 7; }
+
+  .editor-panel.editor-resume fieldset {
+    display: block;
+    margin: 0;
+    padding: 22px 12px !important;
+    border: 0;
+    border-top: 1px solid #c7cbd0;
+    background: transparent;
+  }
+
+  .editor-panel.editor-resume fieldset:first-child { border-top: 0; }
+  .editor-panel.editor-resume legend {
+    width: 100%;
+    margin-bottom: 14px;
+    color: #15191d;
+    font-size: 13px;
+    letter-spacing: .06em;
+  }
+
+  .editor-panel.editor-resume .section-visibility {
+    display: flex;
+    width: fit-content;
+    align-items: center;
+    gap: 8px;
+    margin: 0 0 16px;
+    cursor: pointer;
+  }
+  .editor-panel.editor-resume .section-visibility input { position: absolute; opacity: 0; pointer-events: none; }
+  .editor-panel.editor-resume .section-visibility span {
+    padding: 7px 12px;
+    border: 1px solid #9ea6ad;
+    border-radius: 999px;
+    background: #fff;
+    color: #4c555d;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: .05em;
+    text-transform: uppercase;
+  }
+  .editor-panel.editor-resume .section-visibility input:checked + span { border-color: #176b47; background: #e5f5ec; color: #176b47; }
+  .editor-panel.editor-resume .section-visibility input:not(:checked) + span::before { content: "Hidden · "; }
+  .editor-panel.editor-resume .section-visibility input:checked + span::before { content: "Visible · "; }
+  .editor-panel.editor-resume .section-visibility input:focus-visible + span { outline: 2px solid #176b47; outline-offset: 2px; }
+
+  .editor-resume-hero { grid-template-columns: 1fr; gap: 4px; }
+  .editor-panel.editor-resume label { color: #505860; font-size: 10px; }
+  .editor-panel.editor-resume input,
+  .editor-panel.editor-resume textarea,
+  .editor-resume-core input[name="name.first"],
+  .editor-resume-core input[name="name.last"] {
+    padding: 10px 11px;
+    border: 1px solid #c9ced3;
+    border-radius: 3px;
+    background: #fff;
+    color: #171717;
+    font: 14px/1.4 Arial, Helvetica, sans-serif;
+  }
+
+  .editor-contact-field textarea { min-height: 110px; background: #fff !important; line-height: 1.5 !important; }
+  .editor-resume-profile textarea[name="profileTitle"] { color: #171717; font: 14px/1.4 Arial, Helvetica, sans-serif; }
+  .editor-resume-impact { grid-template-columns: 1fr; }
+  .editor-resume-impact .editor-card,
+  .editor-resume-experience .editor-card,
+  .editor-resume-early-career .editor-card,
+  .editor-resume-skills .editor-card {
+    margin: 0 0 12px;
+    padding: 14px;
+    border: 1px solid #d5d9de;
+    border-radius: 3px;
+    background: #fff;
+  }
+
+  .editor-preview { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow: auto; }
+  .editor-preview .reference-resume { width: 100%; margin: 0; padding: 34px 38px; font-size: 8.5pt; box-shadow: none; }
+  .editor-preview .reference-resume-header h1 { font-size: 20pt; }
+  .editor-preview .reference-title { font-size: 10.5pt; }
+  .editor-preview .reference-contact { font-size: 8pt; }
+  .editor-preview .reference-section > h2 { font-size: 9pt; }
+  .editor-preview .reference-job h3,
+  .editor-preview .reference-job h4 { font-size: 8.75pt; }
+  .editor-preview .reference-job-heading > p { font-size: 8pt; }
+}
+
+@media screen and (max-width: 1100px) {
+  .editor-grid { grid-template-columns: 1fr; }
+  .editor-preview { position: static; max-height: none; }
+}
+
+@media screen {
+  .public-resume .resume-document,
+  .editor-preview .resume-document {
+    width: 100%;
+    max-width: 880px;
+    padding: clamp(34px, 6vw, 72px);
+    border: 1px solid rgba(28, 39, 51, .14);
+    background: #fbfaf7;
+    color: #17202a;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, .24);
+  }
+
+  .public-resume .resume-document-hero,
+  .editor-preview .resume-document-hero { grid-template-columns: 1fr; gap: 22px; padding-top: 0; }
+  .public-resume .resume-contact-card,
+  .editor-preview .resume-contact-card { display: flex; flex-wrap: wrap; gap: 8px 22px; padding: 0; border: 0; background: transparent; }
+  .public-resume .resume-contact-card span,
+  .editor-preview .resume-contact-card span { padding: 0; border: 0; color: #4d5965; }
+  .public-resume .resume-impact-grid,
+  .editor-preview .resume-impact-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .resume-supporting { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; }
+  .resume-skill-block p { margin: 0; color: #4d5965; line-height: 1.75; }
+}
+
+@media screen and (max-width: 700px) {
+  .public-resume .resume-impact-grid,
+  .editor-preview .resume-impact-grid,
+  .resume-supporting { grid-template-columns: 1fr; }
+}
+
+.reference-resume {
+  width: min(8.5in, calc(100% - 32px));
+  margin: 32px auto;
+  padding: .5in .55in;
+  background: #fff;
+  color: #171717;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 11pt;
+  line-height: 1.22;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, .3);
+}
+
+.reference-resume p { margin-bottom: 0; }
+.reference-resume-header { margin-bottom: 18px; }
+.reference-resume-header h1 {
+  display: block;
+  margin: 0 0 2px;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 25pt;
+  line-height: 1;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+.reference-title { color: #333; font-size: 13.5pt; }
+.reference-contact { margin-top: 7px; color: #3f3f3f; font-size: 10.5pt; }
+.reference-contact span { padding: 0 7px; color: #555; }
+.reference-section { padding: 0 0 11px; border: 0; }
+.reference-section > h2 {
+  margin: 0 0 7px;
+  padding: 0 0 4px;
+  border-bottom: 1px solid #777;
+  color: #111;
+  font-size: 11.5pt;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.reference-expertise { line-height: 1.35; }
+.reference-expertise span { padding-inline: 4px; }
+.reference-leadership ul { margin: 0; padding-left: 16px; }
+.reference-leadership li { margin-bottom: 2px; color: #171717; line-height: 1.2; list-style: disc; }
+.reference-leadership li::before { display: none; }
+.reference-accomplishment-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 22px; }
+.reference-accomplishment-list article { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 8px; break-inside: avoid; }
+.reference-accomplishment-list strong { color: #111; font-size: 11pt; line-height: 1.2; }
+.reference-accomplishment-list p { font-size: 9.5pt; line-height: 1.25; }
+.reference-job { margin: 0 0 8px; break-inside: avoid; }
+.reference-job-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.reference-job h3, .reference-job h4 { margin: 0; color: #111; font-size: 11.5pt; line-height: 1.08; }
+.reference-job h4 { font-weight: 700; }
+.reference-job-heading > p { flex: 0 0 auto; color: #555; font-size: 10.5pt; }
+.reference-job ul { margin: 3px 0 0; padding: 0 0 0 14px; }
+.reference-job li { margin: 0 0 2px; color: #171717; line-height: 1.2; list-style: disc; }
+.reference-job li::before { display: none; }
+.reference-early-job { margin-bottom: 5px; }
+
+@media print {
+  @page { size: letter; margin: .35in .42in; }
+  .reference-resume {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    font-size: 9.25pt;
+    line-height: 1.15;
+    box-shadow: none;
+  }
+  .reference-resume-header { margin-bottom: 12px; }
+  .reference-resume-header h1 { font-size: 22pt; }
+  .reference-title { font-size: 12pt; }
+  .reference-contact { margin-top: 5px; font-size: 9pt; }
+  .reference-section { padding-bottom: 8px; }
+  .reference-section > h2 { margin-bottom: 5px; padding-bottom: 3px; font-size: 10pt; }
+  .reference-accomplishment-list { gap: 3px 16px; }
+  .reference-accomplishment-list article { grid-template-columns: 48px minmax(0, 1fr); gap: 6px; }
+  .reference-accomplishment-list strong { font-size: 9.25pt; }
+  .reference-accomplishment-list p { font-size: 8.25pt; line-height: 1.18; }
+  .reference-job { margin-bottom: 5px; }
+  .reference-job h3, .reference-job h4 { font-size: 9.75pt; }
+  .reference-job-heading > p { font-size: 9pt; }
+  .reference-job ul { margin-top: 2px; }
+  .reference-job li { margin-bottom: 1px; line-height: 1.14; }
+}
+
+@media screen and (max-width: 700px) {
+  .reference-accomplishment-list { grid-template-columns: 1fr; }
 }
