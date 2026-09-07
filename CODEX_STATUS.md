@@ -1,14 +1,14 @@
 # Codex Status
 
-Last updated: 2026-09-05
+Last updated: 2026-09-06
 
 ## Current State
 
 - Repository: `/Users/brianflieck/career-ops/bflieck-site`
-- Branch: `main`, synced with `origin/main` at `36cb5ad` (`Add reference-style resume review and visibility controls`).
+- Branch: `main`, synced with `origin/main` at `06ee00e` (`Keep tailoring potential above current ATS match`).
 - Production URL: `https://bflieck.com/`
 - The stylized dark portfolio remains the public index.
-- The password-protected editor route is `#resume-editor`; Shift-clicking the Brian Flieck brand opens it.
+- The password-protected editor route is `#resume-editor`; Shift-clicking the Brian Flieck brand opens it and always requests the password.
 - The print/export route is `#resume-print`.
 
 ## Resume Editor and Export
@@ -30,12 +30,12 @@ Last updated: 2026-09-05
 
 ## AI Review
 
-- `netlify/functions/analyze-job.js` reads a public job URL, calls the OpenAI Responses API, and returns keywords, a summary, and a fact-preserving tailored resume.
+- `netlify/functions/analyze-job.js` reads a public job URL, calls the OpenAI Responses API, and returns the structured Phase 1 fit assessment.
 - AI proposals remain separate from `activeResume` until individually accepted.
 - Proposals are highlighted inline in the reference-style preview.
 - Hovering, focusing, or clicking opens a Before/After bubble with Accept, Reject, and Edit.
 - Accept and Edit update only the local browser draft. Reject leaves it unchanged. Publishing is separate.
-- Production AI was successfully tested on 2026-09-05: HTTP 200, summary returned, 20 keywords, and a tailored resume.
+- Production AI was successfully tested on 2026-09-06. Both Phase 1 and Phase 2 returned HTTP 200 with valid structured output.
 - `OPENAI_RESUME_MODEL` defaults to `gpt-5.4-mini` when unset.
 
 ## Two-Phase Resume Fixer
@@ -44,24 +44,26 @@ Last updated: 2026-09-05
 - `netlify/functions/analyze-job.js` now returns a strict structured fit assessment with seven capped weighted categories, matched/transferable/missing requirements, dealbreakers, compensation, three secondary scores, and tailoring potential.
 - `src/jobFit.js` calculates the total score and recommendation programmatically: 85+ Strong Apply, 70+ Apply, 55+ Stretch Apply, and below 55 Skip.
 - Phase 2 runs only after the explicit Tailor My Resume action through `netlify/functions/tailor-resume.js`.
-- `netlify/functions/job-utils.js` contains the existing SSRF-safe URL validation and scraper shared by both phases.
+- `netlify/functions/job-utils.js` contains the SSRF-safe URL validation and scraper shared by both phases, including a fallback to Oracle Recruiting's anonymous job-detail API for JavaScript-rendered Candidate Experience postings.
 - Both phases always receive the imported published master `src/resumeData.json`, never a prior local or tailored draft.
 - Tailored output is stored separately in browser key `bflieck-tailored-resume-draft`; accepting suggestions cannot overwrite the master resume.
 - Phase 1 results are saved as lightweight browser-only history under `bflieck-job-fit-history`; there is no server database.
-- `tests/jobFit.test.mjs` covers strong, stretch, poor, invalid-category, and recommendation-boundary cases.
+- `tests/jobFit.test.mjs` covers strong, stretch, poor, invalid-category, and recommendation-boundary cases; `tests/jobUtils.test.mjs` covers Oracle Candidate Experience URL recognition and API URL construction.
 
 ## Netlify and Deployment
 
 - Functions remain at `netlify/functions/analyze-job.js` and `netlify/functions/publish-resume.js`.
 - `netlify.toml` builds with `npm run build` and publishes `dist`.
 - `.github/workflows/netlify.yml` deploys pushes to `main` using GitHub secrets.
-- Latest successful production deployment: commit `36cb5ad`, GitHub Actions run `34007296870`.
+- Latest successful production deployment: commit `06ee00e`, GitHub Actions run `34072158497`.
 - The local Netlify CLI is not linked or logged in; deployment uses GitHub Actions.
 
 ## Validation
 
 - `npm run build` passes.
-- Production returns HTTP 200 and serves the bundle from commit `36cb5ad`.
+- Production returns HTTP 200 and serves the bundle from commit `06ee00e`.
+- Live model calibration checks: GALE Creative Operations Manager scored 73 (Apply), Hasbro Creative Operations Specialist scored 59 (Stretch Apply), Spring Oak Registered Nurse scored 1 (Skip), a Workfront Administrator role scored 80 with low compensation/level mismatch flagged, and a technical Workfront consulting role scored 74 with implementation and certification gaps flagged.
+- Phase 2 returned a valid tailored resume with the original employer and accomplishment counts preserved.
 - Local preview normally runs at `http://127.0.0.1:5173/`.
 
 ## Local-Only Files

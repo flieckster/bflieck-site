@@ -88,8 +88,8 @@ const saveTailoredDraft = () => {
   else window.localStorage.removeItem(tailoredResumeKey);
 };
 
-const unlockResumeEditor = () => {
-  if (window.sessionStorage.getItem(editorUnlockKey) === "true") return true;
+const unlockResumeEditor = ({ forcePrompt = false } = {}) => {
+  if (!forcePrompt && window.sessionStorage.getItem(editorUnlockKey) === "true") return true;
 
   const attempt = window.prompt("Enter the resume editor password.");
   if (attempt === editorPassword) {
@@ -1478,6 +1478,7 @@ const bindHiddenEditorTrigger = () => {
     if (!event.shiftKey) return;
 
     event.preventDefault();
+    if (!unlockResumeEditor({ forcePrompt: true })) return;
     window.location.hash = "#resume-editor";
   });
 };
