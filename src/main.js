@@ -1281,6 +1281,7 @@ const analyzeJob = async () => {
     if (!response.ok) throw new Error(result.error || "Analysis failed.");
     const score = calculateJobFitScore(result.analysis);
     const recommendation = getApplyRecommendation(score);
+    result.analysis.tailoringPotential.potentialScore = Math.max(result.analysis.secondaryScores.atsMatch, result.analysis.tailoringPotential.potentialScore);
     jobFit = { url: result.jobUrl || url, analysis: result.analysis, score, recommendation };
     jobAnalysis = null;
     saveJobHistory(jobFit);
