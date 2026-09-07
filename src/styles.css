@@ -2865,3 +2865,72 @@ nav {
 @media screen and (max-width: 700px) {
   .reference-accomplishment-list { grid-template-columns: 1fr; }
 }
+
+/* Two-phase Resume Fixer */
+.job-fit-dashboard {
+  width: min(1180px, calc(100% - 32px));
+  margin: 26px auto 42px;
+  padding: clamp(22px, 4vw, 44px);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #0c1219;
+}
+.fit-job-header { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, .38fr); gap: 28px; padding-bottom: 26px; border-bottom: 1px solid var(--line); }
+.fit-job-header h2 { margin: 6px 0 8px; font-size: clamp(28px, 4vw, 48px); line-height: 1; }
+.fit-job-header p { margin: 0; color: var(--soft-ink); }
+.fit-compensation { display: grid; align-content: start; gap: 5px; padding: 16px; border: 1px solid var(--line); background: var(--panel); }
+.fit-compensation small, .fit-verdict-grid small { color: var(--purple-hot); font-size: 9px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+.fit-compensation strong { font-size: 18px; }
+.fit-compensation span { color: var(--soft-ink); font-size: 12px; }
+.fit-score-hero { display: grid; grid-template-columns: 1fr auto; align-items: end; margin: 26px 0 18px; padding: 24px; border-left: 5px solid #57c891; background: #101a18; }
+.fit-score-hero.skip { border-color: #ef6b73; background: #1c1216; }
+.fit-score-hero.stretch { border-color: #e2b95f; background: #1d1911; }
+.fit-score-hero p { grid-column: 1; margin: 0; color: var(--soft-ink); font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+.fit-score-hero strong { grid-column: 1; font-size: clamp(52px, 8vw, 92px); line-height: .9; }
+.fit-score-hero strong span { color: var(--muted); font-size: 22px; }
+.fit-score-hero h3 { grid-column: 2; grid-row: 1 / 3; margin: 0; color: #7be1ad; font-size: clamp(23px, 4vw, 42px); }
+.fit-score-hero.skip h3 { color: #ff8790; }
+.fit-score-hero.stretch h3 { color: #f1cd79; }
+.fit-summary { max-width: 900px; color: var(--soft-ink); font-size: 16px; line-height: 1.6; }
+.fit-perspectives { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 26px 0; border: 1px solid var(--line); }
+.fit-perspectives article { display: grid; gap: 8px; padding: 18px; border-right: 1px solid var(--line); }
+.fit-perspectives article:last-child { border-right: 0; }
+.fit-perspectives span { color: var(--soft-ink); font-size: 11px; font-weight: 800; text-transform: uppercase; }
+.fit-perspectives strong { font-size: 28px; }
+.fit-verdict-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.fit-verdict-grid article { padding: 18px; border: 1px solid var(--line); background: var(--panel); }
+.fit-verdict-grid p { margin: 8px 0 0; color: var(--soft-ink); }
+.fit-verdict-grid .fit-potential { grid-column: 1 / -1; }
+.fit-potential strong { display: block; margin-top: 8px; font-size: 32px; }
+.fit-details { display: grid; gap: 8px; margin-top: 20px; }
+.fit-detail { border: 1px solid var(--line); background: rgba(0, 0, 0, .18); }
+.fit-detail summary { display: flex; justify-content: space-between; padding: 14px 16px; color: var(--ink); font-weight: 800; cursor: pointer; }
+.fit-detail summary span { color: var(--purple-hot); }
+.fit-detail > ul, .fit-detail > p, .score-breakdown { padding: 0 20px 18px; }
+.fit-detail li, .fit-detail > p { color: var(--soft-ink); }
+.fit-detail.dealbreakers { border-color: rgba(239, 107, 115, .42); }
+.score-breakdown { display: grid; gap: 10px; }
+.score-breakdown article { padding-top: 12px; border-top: 1px solid var(--line); }
+.score-breakdown article > div { display: flex; justify-content: space-between; gap: 16px; }
+.score-breakdown p { margin: 6px 0; color: var(--soft-ink); }
+.fit-actions { display: flex; gap: 10px; margin-top: 24px; }
+.fit-status { margin: 12px 0 0; color: var(--soft-ink); }
+.job-history { grid-column: 1 / -1; border-top: 1px solid var(--line); padding-top: 18px; }
+.job-history summary { color: var(--soft-ink); cursor: pointer; }
+.job-history > div { display: grid; gap: 6px; margin-top: 12px; }
+.job-history article { display: flex; justify-content: space-between; gap: 16px; padding: 10px 12px; border: 1px solid var(--line); }
+.job-history article div { display: grid; gap: 3px; }
+.job-history article div:last-child { justify-items: end; }
+.job-history span { color: var(--soft-ink); font-size: 11px; }
+.tailored-draft-banner { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding: 10px 12px; border: 1px solid #7acda3; background: #eaf8f0; color: #174a32; font-size: 11px; }
+.tailored-draft-banner span { flex: 1; }
+.tailored-draft-banner button { border: 0; background: transparent; color: #174a32; font-weight: 800; text-decoration: underline; cursor: pointer; }
+
+@media (max-width: 800px) {
+  .fit-job-header, .fit-perspectives, .fit-verdict-grid { grid-template-columns: 1fr; }
+  .fit-perspectives article { border-right: 0; border-bottom: 1px solid var(--line); }
+  .fit-perspectives article:last-child { border-bottom: 0; }
+  .fit-score-hero { grid-template-columns: 1fr; }
+  .fit-score-hero h3 { grid-column: 1; grid-row: auto; margin-top: 14px; }
+  .fit-verdict-grid .fit-potential { grid-column: auto; }
+}

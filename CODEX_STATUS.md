@@ -1,68 +1,79 @@
 # Codex Status
 
-Last updated: 2026-05-24
+Last updated: 2026-09-05
 
 ## Current State
 
 - Repository: `/Users/brianflieck/career-ops/bflieck-site`
-- Branch: `main`
-- Git status at handoff: in progress, legacy portfolio detail pages
-- Local branch status: synced with `origin/main`
-- Latest pushed commit before current work: `7a5cbb9 Rewrite creative foundation story`
-- Previous commits: `4b9f68b Embed Luma video and remove legacy links`, `2332b6d Migrate legacy portfolio content`, `1a1f271 Restore portfolio sections below resume home`, `71f968d Create resume-based portfolio page`
+- Branch: `main`, synced with `origin/main` at `36cb5ad` (`Add reference-style resume review and visibility controls`).
+- Production URL: `https://bflieck.com/`
+- The stylized dark portfolio remains the public index.
+- The password-protected editor route is `#resume-editor`; Shift-clicking the Brian Flieck brand opens it.
+- The print/export route is `#resume-print`.
 
-## Deployment
+## Resume Editor and Export
 
-- Workflow file: `.github/workflows/netlify.yml`
-- Latest GitHub Actions deploy run succeeded:
-  - Run ID: `25965123781`
-  - Workflow: `Deploy to Netlify`
-  - Trigger: push to `main`
-  - Commit: `Update deployment workflow runtime`
-  - Duration: about 1m5s
-  - Timestamp: 2026-05-16T15:01:14Z
-- Earlier initial scaffold deploy failed before the workflow runtime update.
+- Resume content comes from `src/resumeData.json`; browser drafts use local-storage key `bflieck-resume-draft`.
+- The editor and live preview follow `documents/references/Brian_Flieck_Resume_Reference.pdf`.
+- Export order: header, Professional Summary, Product Leadership when enabled, Core Expertise, Selected Accomplishments, Professional Experience, and Early Career.
+- The PDF/print export uses the same reference-style renderer as the editor preview.
+- TXT and JSON downloads remain available.
+- The explicit Publish action remains the only path that updates the master resume through GitHub.
 
-## Workflow Details
+## Visibility Controls
 
-The Netlify deployment workflow currently:
+- Visible/Hidden controls cover Professional Summary, Product Leadership, Core Expertise, Selected Accomplishments, Professional Experience, and Early Career.
+- Every accomplishment metric has its own Visible/Hidden control.
+- Settings update the preview immediately and are saved with the browser draft.
+- On the index: Summary controls About, Accomplishments control Impact, Experience controls Experience, and Core Expertise controls the focus-area panel.
+- Hidden metrics are omitted from the index, preview, PDF export, and local TXT download without deleting their content.
 
-1. Checks out the repository with `actions/checkout@v5`
-2. Sets up Node with `actions/setup-node@v5`
-3. Uses Node `24`
-4. Runs `npm install`
-5. Runs `npm run build`
-6. Deploys `dist` to Netlify with `npx netlify-cli deploy --prod`
+## AI Review
 
-Required GitHub secrets:
+- `netlify/functions/analyze-job.js` reads a public job URL, calls the OpenAI Responses API, and returns keywords, a summary, and a fact-preserving tailored resume.
+- AI proposals remain separate from `activeResume` until individually accepted.
+- Proposals are highlighted inline in the reference-style preview.
+- Hovering, focusing, or clicking opens a Before/After bubble with Accept, Reject, and Edit.
+- Accept and Edit update only the local browser draft. Reject leaves it unchanged. Publishing is separate.
+- Production AI was successfully tested on 2026-09-05: HTTP 200, summary returned, 20 keywords, and a tailored resume.
+- `OPENAI_RESUME_MODEL` defaults to `gpt-5.4-mini` when unset.
 
-- `NETLIFY_AUTH_TOKEN`
-- `NETLIFY_SITE_ID`
+## Two-Phase Resume Fixer
 
-## Project Commands
+- Phase 1 is an evidence-based Job Fit Analysis and never rewrites resume content.
+- `netlify/functions/analyze-job.js` now returns a strict structured fit assessment with seven capped weighted categories, matched/transferable/missing requirements, dealbreakers, compensation, three secondary scores, and tailoring potential.
+- `src/jobFit.js` calculates the total score and recommendation programmatically: 85+ Strong Apply, 70+ Apply, 55+ Stretch Apply, and below 55 Skip.
+- Phase 2 runs only after the explicit Tailor My Resume action through `netlify/functions/tailor-resume.js`.
+- `netlify/functions/job-utils.js` contains the existing SSRF-safe URL validation and scraper shared by both phases.
+- Both phases always receive the imported published master `src/resumeData.json`, never a prior local or tailored draft.
+- Tailored output is stored separately in browser key `bflieck-tailored-resume-draft`; accepting suggestions cannot overwrite the master resume.
+- Phase 1 results are saved as lightweight browser-only history under `bflieck-job-fit-history`; there is no server database.
+- `tests/jobFit.test.mjs` covers strong, stretch, poor, invalid-category, and recommendation-boundary cases.
 
-```bash
-npm run dev
-npm run build
-npm run preview
-```
+## Netlify and Deployment
 
-## Notes For Next Session
+- Functions remain at `netlify/functions/analyze-job.js` and `netlify/functions/publish-resume.js`.
+- `netlify.toml` builds with `npm run build` and publishes `dist`.
+- `.github/workflows/netlify.yml` deploys pushes to `main` using GitHub secrets.
+- Latest successful production deployment: commit `36cb5ad`, GitHub Actions run `34007296870`.
+- The local Netlify CLI is not linked or logged in; deployment uses GitHub Actions.
 
-- `src/main.js` and `src/styles.css` were rewritten into a resume-forward site based on `documents/Brian Flieck Creative Technology.pdf`.
-- The RED @ Vanguard Creative Technologist bullets were updated per user-provided copy before push.
-- User asked to restore the broader page structure while keeping the resume as the home page. Portfolio sections for Selected Projects and Workflow Systems were restored below the resume-home section.
-- Updated resume PDF was already pushed in commit `1a1f271`.
-- User asked to scrape bflieck.com for content to bring into the new site. Added a `projectGroups` data set in `src/main.js` with legacy portfolio content and source links for SLA Workfront dashboard, Dynamic Workflow Chart, Dynamic Image Product Lookup App, Under Armour Lights Out Concept, Digital Overlay, Luma Color Changes, TUMI Motion Studies, and Best In Coat.
-- User asked to embed Vimeo `101630008` for Luma Color Changes and remove clicks to the old bflieck.com site. Luma now uses a Vimeo iframe, project-card "View Original" links were removed, and `www.bflieck.com` in the contact strip is plain text instead of a link.
-- User asked for legacy portfolio cards to click into larger project views and return home. Implemented hash-based internal project detail pages in `src/main.js` using `#project/<slug>`, plus larger image/video galleries and a "Back to Legacy Portfolio" link.
-- Added a Creative Foundation section using the old About Me positioning: art/design background, commercial studio craft, and operations systems.
-- Added remote Squarespace CDN thumbnails for selected migrated projects where usable image assets were exposed.
-- The page now uses the resume's look and feel: gray paper background, centered all-caps name, letter-spaced subtitle, bordered contact strip, section rules, and a two-column resume layout.
-- The public page includes work history, skills, education, and a PDF link. Reference contact details from the PDF were intentionally not published on the page; it says references are available on request.
-- `npm run build` passed after the site rewrite, and Vite bundled the resume PDF into `dist/assets`.
-- A local dev server was started at `http://127.0.0.1:5173/` for preview.
-- `dist/index.html` exists from a build.
-- Main source files are `index.html`, `src/main.js`, and `src/styles.css`.
-- If continuing deployment work, check `gh run list --limit 10` first.
-- If continuing site work, run `npm run dev` or inspect the Vite source files before editing.
+## Validation
+
+- `npm run build` passes.
+- Production returns HTTP 200 and serves the bundle from commit `36cb5ad`.
+- Local preview normally runs at `http://127.0.0.1:5173/`.
+
+## Local-Only Files
+
+- `documents/references/Brian_Flieck_Resume_Reference.pdf` is intentionally untracked and was not deployed.
+- `documents/Brian Flieck _ Creative Technology.pdf` is intentionally untracked and was not deployed.
+- Preserve these user files unless explicitly asked otherwise.
+
+## Main Files
+
+- `src/main.js`: routes, renderers, editor, visibility, AI review, downloads, and publishing UI.
+- `src/styles.css`: index, editor, AI review, reference resume, and print styling.
+- `src/resumeData.json`: published master resume data.
+- `netlify/functions/analyze-job.js`: protected job analysis and OpenAI integration.
+- `netlify/functions/publish-resume.js`: protected GitHub publishing integration.

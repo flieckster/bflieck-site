@@ -1,13 +1,19 @@
 import resumeData from "./resumeData.json";
 import "./styles.css";
+import { calculateJobFitScore, getApplyRecommendation, scoreCategories } from "./jobFit.js";
 
 const resumeTextUrl = new URL("../documents/Brian Flieck Resume.txt", import.meta.url).href;
 const localResumeKey = "bflieck-resume-draft";
+const jobHistoryKey = "bflieck-job-fit-history";
+const editorApiKeySessionKey = "bflieck-resume-api-key";
+const tailoredResumeKey = "bflieck-tailored-resume-draft";
 const editorPassword = "To@sty";
 const editorUnlockKey = "bflieck-resume-editor-unlocked";
 
 let activeResume = structuredClone(resumeData);
 let jobAnalysis = null;
+let jobFit = null;
+let tailoredResumeDraft = null;
 
 const escapeHtml = (value = "") =>
   String(value)
@@ -63,17 +69,23 @@ ${resume.education.map((school) => compact([school.school, ...school.details])).
 
 const loadDraft = () => {
   const draft = window.localStorage.getItem(localResumeKey);
-  if (!draft) return;
-
-  try {
-    activeResume = JSON.parse(draft);
-  } catch {
-    window.localStorage.removeItem(localResumeKey);
+  if (draft) {
+    try { activeResume = JSON.parse(draft); }
+    catch { window.localStorage.removeItem(localResumeKey); }
+  }
+  if (!tailoredResumeDraft) {
+    try { tailoredResumeDraft = JSON.parse(window.localStorage.getItem(tailoredResumeKey) || "null"); }
+    catch { window.localStorage.removeItem(tailoredResumeKey); }
   }
 };
 
 const saveDraft = () => {
   window.localStorage.setItem(localResumeKey, JSON.stringify(activeResume, null, 2));
+};
+
+const saveTailoredDraft = () => {
+  if (tailoredResumeDraft) window.localStorage.setItem(tailoredResumeKey, JSON.stringify(tailoredResumeDraft));
+  else window.localStorage.removeItem(tailoredResumeKey);
 };
 
 const unlockResumeEditor = () => {
@@ -867,7 +879,7 @@ const renderPrintResume = () => `
       <button class="button" data-action="print-resume" type="button">Print / Save PDF</button>
       <button class="button ghost" data-action="download-txt" type="button">Download TXT</button>
     </div>
-    ${renderPdfResumeDocument(activeResume)}
+    ${renderPdfResumeDocument(tailoredResumeDraft || activeResume)}
   </main>
 `;
 
@@ -914,6 +926,74 @@ const collectResumeChanges = (before, after) => {
 };
 
 const renderSuggestionValue = (value, emptyLabel) => value === undefined ? `<em>${emptyLabel}</em>` : escapeHtml(String(value));
+
+const recommendationTone = (recommendation) => recommendation === "SKIP" ? "skip" : recommendation === "STRETCH APPLY" ? "stretch" : "apply";
+
+const formatSalary = (job) => {
+  if (job.salaryText) return job.salaryText;
+  if (job.salaryMin !== null || job.salaryMax !== null) {
+    const money = (value) => value === null ? null : new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+    return [money(job.salaryMin), money(job.salaryMax)].filter(Boolean).join(" – ");
+  }
+  return "Compensation not listed.";
+};
+
+const getJobHistory = () => {
+  try { return JSON.parse(window.localStorage.getItem(jobHistoryKey) || "[]"); } catch { return []; }
+};
+
+const saveJobHistory = (fit, tailored = false) => {
+  const history = getJobHistory().filter((item) => item.url !== fit.url);
+  history.unshift({ url: fit.url, date: new Date().toISOString(), company: fit.analysis.job.company, title: fit.analysis.job.title, score: fit.score, recommendation: fit.recommendation, atsScore: fit.analysis.secondaryScores.atsMatch, potentialScore: fit.analysis.tailoringPotential.potentialScore, tailored });
+  window.localStorage.setItem(jobHistoryKey, JSON.stringify(history.slice(0, 20)));
+};
+
+const renderRequirementDetails = (title, items, className = "") => `
+  <details class="fit-detail ${className}"><summary>${escapeHtml(title)} <span>${items.length}</span></summary>
+    ${items.length ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p>None identified.</p>`}
+  </details>`;
+
+const renderJobFitAnalysis = () => {
+  if (!jobFit) return "";
+  const { analysis, score, recommendation } = jobFit;
+  const job = analysis.job;
+  return `<section class="job-fit-dashboard" aria-labelledby="fit-title">
+    <header class="fit-job-header">
+      <div><p class="section-kicker">Phase 1 · Should I apply?</p><h2 id="fit-title">${escapeHtml(job.title || "Role not identified")}</h2><p>${escapeHtml(job.company || "Company not identified")} · ${escapeHtml(job.location || "Location not listed")} · ${escapeHtml(job.workArrangement || "Arrangement not listed")}</p></div>
+      <div class="fit-compensation"><small>Compensation</small><strong>${escapeHtml(formatSalary(job))}</strong>${job.bonus ? `<span>Bonus: ${escapeHtml(job.bonus)}</span>` : ""}${job.equity ? `<span>Equity: ${escapeHtml(job.equity)}</span>` : ""}</div>
+    </header>
+    <div class="fit-score-hero ${recommendationTone(recommendation)}"><p>Job Fit</p><strong>${score}<span>/100</span></strong><h3>${recommendation}</h3></div>
+    <p class="fit-summary">${escapeHtml(analysis.summary)}</p>
+    <div class="fit-perspectives">
+      <article><span>Actual Experience Fit</span><strong>${score}%</strong></article>
+      <article><span>ATS Match</span><strong>${analysis.secondaryScores.atsMatch}%</strong></article>
+      <article><span>Recruiter Match</span><strong>${analysis.secondaryScores.recruiterMatch}%</strong></article>
+      <article><span>Hiring Manager Fit</span><strong>${analysis.secondaryScores.hiringManagerFit}%</strong></article>
+    </div>
+    <div class="fit-verdict-grid">
+      <article><small>Biggest Strength</small><p>${escapeHtml(analysis.biggestStrength)}</p></article>
+      <article><small>Biggest Gap</small><p>${escapeHtml(analysis.biggestGap)}</p></article>
+      <article><small>Interview Odds</small><p>${escapeHtml(analysis.interviewOdds)}</p></article>
+      <article class="fit-potential"><small>Potential Tailored Presentation</small><strong>${analysis.tailoringPotential.potentialScore}/100</strong><p>${escapeHtml(analysis.tailoringPotential.explanation)}</p></article>
+    </div>
+    <div class="fit-details">
+      ${renderRequirementDetails("Matched Requirements", analysis.matchedRequirements, "matched")}
+      ${renderRequirementDetails("Transferable Requirements", analysis.transferableRequirements, "transferable")}
+      ${renderRequirementDetails("Missing Requirements", analysis.missingRequirements, "missing")}
+      ${renderRequirementDetails("Potential Dealbreakers", analysis.dealbreakers, "dealbreakers")}
+      <details class="fit-detail"><summary>Detailed Score Breakdown <span>7</span></summary><div class="score-breakdown">${scoreCategories.map(([key, label]) => { const item = analysis.scores[key]; return `<article><div><strong>${escapeHtml(label)}</strong><span>${item.score}/${item.max}</span></div><p>${escapeHtml(item.reason)}</p>${item.evidence.length ? `<ul>${item.evidence.map((evidence) => `<li>${escapeHtml(evidence)}</li>`).join("")}</ul>` : ""}</article>`; }).join("")}</div></details>
+      <details class="fit-detail"><summary>Compensation / Level Sanity Check</summary><p>${escapeHtml(job.levelSanityCheck)}</p>${job.compensationNotes ? `<p>${escapeHtml(job.compensationNotes)}</p>` : ""}</details>
+    </div>
+    <div class="fit-actions"><button class="button" data-action="tailor-resume" type="button">Tailor My Resume</button><button class="button ghost" data-action="skip-job" type="button">Skip This Job</button></div>
+    <p class="fit-status" role="status" aria-live="polite"></p>
+  </section>`;
+};
+
+const renderJobHistory = () => {
+  const history = getJobHistory();
+  if (!history.length) return "";
+  return `<details class="job-history"><summary>Recent job analyses (${history.length})</summary><div>${history.slice(0, 8).map((item) => `<article><div><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.company)}</span></div><div><b>${item.score}</b><span>${escapeHtml(item.recommendation)}</span></div></article>`).join("")}</div></details>`;
+};
 
 const renderJobSuggestions = () => {
   if (!jobAnalysis?.result) return "";
@@ -970,20 +1050,23 @@ const renderResumeEditor = () => `
 
     <section class="job-tailor" aria-labelledby="job-tailor-title">
       <div>
-        <p class="section-kicker">AI Job Match</p>
-        <h2 id="job-tailor-title">Tailor this resume to a job posting</h2>
-        <p>Paste the employer's job-posting URL. AI will identify meaningful keywords and prepare a fact-preserving draft for your review.</p>
+        <p class="section-kicker">Resume Fixer</p>
+        <h2 id="job-tailor-title">Should you apply?</h2>
+        <p>Paste a job-posting URL for a skeptical, evidence-based fit analysis. Your resume will not be changed unless you explicitly continue to Phase 2.</p>
       </div>
       <div class="job-tailor-controls">
         <label for="job-url">Job posting URL</label>
         <div>
           <input id="job-url" type="url" placeholder="https://company.com/jobs/..." value="${escapeHtml(jobAnalysis?.url || "")}">
-          <button class="button" data-action="analyze-job" type="button">Analyze Job</button>
+          <button class="button" data-action="analyze-job" type="button">Analyze Job Fit</button>
         </div>
         <p class="job-analysis-status" role="status" aria-live="polite"></p>
       </div>
-      ${renderJobSuggestions()}
+      ${renderJobHistory()}
     </section>
+
+    ${renderJobFitAnalysis()}
+    ${renderJobSuggestions()}
 
     <section class="editor-grid">
       <form class="editor-panel editor-resume" id="resume-form">
@@ -1076,7 +1159,8 @@ const renderResumeEditor = () => `
           <p class="section-kicker">Resume Preview</p>
         </div>
         ${jobAnalysis?.changes?.length ? `<div class="ai-review-mode-banner"><strong>AI Review mode</strong><span>${jobAnalysis.changes.length} unreviewed changes · select highlighted text to review</span></div>` : ""}
-        ${renderPdfResumeDocument(activeResume, Boolean(jobAnalysis?.changes?.length))}
+        ${tailoredResumeDraft ? `<div class="tailored-draft-banner"><strong>Job-specific tailored resume</strong><span>The master resume remains unchanged.</span><button type="button" data-action="clear-tailored">Return to Master</button></div>` : ""}
+        ${renderPdfResumeDocument(tailoredResumeDraft || activeResume, Boolean(jobAnalysis?.changes?.length))}
       </aside>
     </section>
 
@@ -1141,8 +1225,8 @@ const publishResume = async () => {
 const downloadResumeJson = () => {
   syncResumeFromForm();
   saveDraft();
-
-  const blob = new Blob([JSON.stringify(activeResume, null, 2)], { type: "application/json" });
+  const exportResume = tailoredResumeDraft || activeResume;
+  const blob = new Blob([JSON.stringify(exportResume, null, 2)], { type: "application/json" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "resumeData.json";
@@ -1154,7 +1238,7 @@ const downloadResumeText = () => {
   syncResumeFromForm();
   saveDraft();
 
-  const blob = new Blob([formatResumeText(activeResume)], { type: "text/plain" });
+  const blob = new Blob([formatResumeText(tailoredResumeDraft || activeResume)], { type: "text/plain" });
   const link = document.createElement("a");
   link.href = URL.createObjectURL(blob);
   link.download = "Brian Flieck Resume.txt";
@@ -1168,6 +1252,9 @@ const restorePublishedResume = () => {
   window.localStorage.removeItem(localResumeKey);
   activeResume = structuredClone(resumeData);
   jobAnalysis = null;
+  jobFit = null;
+  tailoredResumeDraft = null;
+  saveTailoredDraft();
   document.querySelector("#app").innerHTML = renderResumeEditor();
   bindEditor();
   document.querySelector(".publish-status").textContent = "Last published resume restored. This is now your browser draft; click Publish only if you want to republish it.";
@@ -1180,25 +1267,74 @@ const analyzeJob = async () => {
   const status = document.querySelector(".job-analysis-status");
   const url = input?.value.trim();
   if (!url) { status.textContent = "Enter a job-posting URL."; return; }
-  const editorKey = window.prompt("Enter the resume publish key to run AI analysis.");
+  const editorKey = window.sessionStorage.getItem(editorApiKeySessionKey) || window.prompt("Enter the resume publish key to run AI analysis.");
   if (!editorKey) return;
-  status.textContent = "Reading the job posting and tailoring your resume…";
+  window.sessionStorage.setItem(editorApiKeySessionKey, editorKey);
+  status.textContent = "Reading the job posting and evaluating your real-world fit…";
   try {
     const response = await fetch("/.netlify/functions/analyze-job", {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-publish-key": editorKey },
-      body: JSON.stringify({ url, resume: activeResume }),
+      body: JSON.stringify({ url, masterResume: resumeData }),
     });
     const result = await response.json();
     if (!response.ok) throw new Error(result.error || "Analysis failed.");
-    jobAnalysis = { url, result, changes: collectResumeChanges(activeResume, result.tailoredResume) };
+    const score = calculateJobFitScore(result.analysis);
+    const recommendation = getApplyRecommendation(score);
+    jobFit = { url: result.jobUrl || url, analysis: result.analysis, score, recommendation };
+    jobAnalysis = null;
+    saveJobHistory(jobFit);
     document.querySelector("#app").innerHTML = renderResumeEditor();
     bindEditor();
-    document.querySelector(".job-analysis-status").textContent = "Analysis complete. Review the keywords before applying.";
-    document.querySelector(".job-tailor").scrollIntoView({ behavior: "smooth", block: "start" });
+    document.querySelector(".job-fit-dashboard").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (error) {
     status.textContent = `Analysis failed: ${error.message}`;
   }
+};
+
+const tailorResume = async () => {
+  if (!jobFit) return;
+  const status = document.querySelector(".fit-status");
+  const editorKey = window.sessionStorage.getItem(editorApiKeySessionKey) || window.prompt("Enter the resume publish key to tailor this resume.");
+  if (!editorKey) return;
+  window.sessionStorage.setItem(editorApiKeySessionKey, editorKey);
+  status.textContent = "Building a truthful, job-specific resume from the master…";
+  try {
+    const response = await fetch("/.netlify/functions/tailor-resume", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-publish-key": editorKey },
+      body: JSON.stringify({ url: jobFit.url, masterResume: resumeData, analysis: jobFit.analysis }),
+    });
+    const result = await response.json();
+    if (!response.ok) throw new Error(result.error || "Tailoring failed.");
+    tailoredResumeDraft = structuredClone(resumeData);
+    saveTailoredDraft();
+    jobAnalysis = { url: jobFit.url, result, changes: collectResumeChanges(resumeData, result.tailoredResume) };
+    saveJobHistory(jobFit, true);
+    document.querySelector("#app").innerHTML = renderResumeEditor();
+    bindEditor();
+    document.querySelector(".job-analysis-results")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (error) {
+    status.textContent = `Tailoring failed: ${error.message}`;
+  }
+};
+
+const skipJob = () => {
+  if (jobFit) saveJobHistory(jobFit, false);
+  jobFit = null;
+  jobAnalysis = null;
+  document.querySelector("#app").innerHTML = renderResumeEditor();
+  bindEditor();
+  document.querySelector(".job-analysis-status").textContent = "Job skipped. No resume changes were made.";
+};
+
+const clearTailoredResume = () => {
+  tailoredResumeDraft = null;
+  jobAnalysis = null;
+  saveTailoredDraft();
+  document.querySelector("#app").innerHTML = renderResumeEditor();
+  bindEditor();
+  document.querySelector(".publish-status").textContent = "Returned to the master resume. The job-specific draft was removed from this browser.";
 };
 
 const applyJobDraft = () => {
@@ -1236,7 +1372,8 @@ const applyJobDraft = () => {
 const applyReviewValue = (path, value) => {
   const parts = path.split(".");
   const last = parts.pop();
-  const parent = parts.reduce((target, part) => target?.[part], activeResume);
+  const targetResume = tailoredResumeDraft || activeResume;
+  const parent = parts.reduce((target, part) => target?.[part], targetResume);
   if (!parent) return;
   if (value === undefined && Array.isArray(parent)) parent.splice(Number(last), 1);
   else parent[last] = value;
@@ -1254,7 +1391,7 @@ const resolveReviewChange = (path, action) => {
   if (!change) return;
   if (action === "accept") {
     applyReviewValue(path, change.after);
-    saveDraft();
+    if (tailoredResumeDraft) saveTailoredDraft(); else saveDraft();
   }
   jobAnalysis.changes = jobAnalysis.changes.filter((item) => item.id !== change.id);
   refreshReviewEditor(action === "accept" ? "AI change accepted into your local draft. The published master is unchanged." : "AI change rejected. Your resume was not changed.");
@@ -1289,7 +1426,7 @@ const bindReviewMode = () => {
       const edited = window.prompt("Edit the proposed text before accepting it.", change?.after ?? "");
       if (edited === null) return;
       applyReviewValue(path, edited.trim());
-      saveDraft();
+      if (tailoredResumeDraft) saveTailoredDraft(); else saveDraft();
       jobAnalysis.changes = jobAnalysis.changes.filter((item) => item.id !== change.id);
       refreshReviewEditor("Edited AI change accepted into your local draft. The published master is unchanged.");
       return;
@@ -1307,7 +1444,7 @@ const bindEditor = () => {
       <div class="editor-preview-heading">
         <p class="section-kicker">Resume Preview</p>
       </div>
-      ${renderPdfResumeDocument(activeResume, Boolean(jobAnalysis?.changes?.length))}
+      ${renderPdfResumeDocument(tailoredResumeDraft || activeResume, Boolean(jobAnalysis?.changes?.length))}
     `;
   });
 
@@ -1322,6 +1459,9 @@ const bindEditor = () => {
   document.querySelector('[data-action="download-json"]')?.addEventListener("click", downloadResumeJson);
   document.querySelector('[data-action="restore-published"]')?.addEventListener("click", restorePublishedResume);
   document.querySelector('[data-action="analyze-job"]')?.addEventListener("click", analyzeJob);
+  document.querySelector('[data-action="tailor-resume"]')?.addEventListener("click", tailorResume);
+  document.querySelector('[data-action="skip-job"]')?.addEventListener("click", skipJob);
+  document.querySelector('[data-action="clear-tailored"]')?.addEventListener("click", clearTailoredResume);
   document.querySelector('[data-action="apply-job-draft"]')?.addEventListener("click", applyJobDraft);
   document.querySelector('[data-action="select-suggestions"]')?.addEventListener("click", () => document.querySelectorAll('input[name="job-suggestion"]').forEach((input) => { input.checked = true; }));
   document.querySelector('[data-action="clear-suggestions"]')?.addEventListener("click", () => document.querySelectorAll('input[name="job-suggestion"]').forEach((input) => { input.checked = false; }));
