@@ -1,34 +1,43 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { calculateJobFitScore, getApplyRecommendation } from "../src/jobFit.js";
+import { calculateJobFitScore, getApplyRecommendation, hasFatalHardDisqualifier } from "../src/jobFit.js";
 
-const analysis = (scores) => ({ scores: Object.fromEntries(Object.entries(scores).map(([key, [score, max]]) => [key, { score, max }])) });
+const analysis = (scores, hardRequirements = []) => ({ ...scores, hardRequirements });
 
-test("strong match produces STRONG APPLY", () => {
-  const score = calculateJobFitScore(analysis({ coreResponsibilities: [28, 30], requiredExperience: [23, 25], seniorityScope: [14, 15], domainExperience: [9, 10], technicalAlignment: [9, 10], leadership: [5, 5], educationCertifications: [4, 5] }));
-  assert.equal(score, 92);
-  assert.equal(getApplyRecommendation(score), "STRONG APPLY");
+test("calculates the weighted final opportunity score", () => {
+  assert.equal(calculateJobFitScore(analysis({ onPaperMatch: 55, transferableFit: 84, interviewDefensibility: 81, careerUpside: 94 })), 79);
 });
 
-test("partial match produces STRETCH APPLY", () => {
-  const score = calculateJobFitScore(analysis({ coreResponsibilities: [19, 30], requiredExperience: [14, 25], seniorityScope: [10, 15], domainExperience: [4, 10], technicalAlignment: [6, 10], leadership: [4, 5], educationCertifications: [3, 5] }));
-  assert.equal(score, 60);
-  assert.equal(getApplyRecommendation(score), "STRETCH APPLY");
+test("caps a score at 49 for a fatal unmet hard requirement", () => {
+  const result = analysis(
+    { onPaperMatch: 80, transferableFit: 85, interviewDefensibility: 80, careerUpside: 90 },
+    [{ requirement: "Active professional license", category: "PROFESSIONAL_LICENSE", status: "NOT MET", fatal: true }],
+  );
+  assert.equal(hasFatalHardDisqualifier(result), true);
+  assert.equal(calculateJobFitScore(result), 49);
+  assert.equal(getApplyRecommendation(49), "SKIP");
 });
 
-test("poor match produces SKIP", () => {
-  const score = calculateJobFitScore(analysis({ coreResponsibilities: [8, 30], requiredExperience: [5, 25], seniorityScope: [4, 15], domainExperience: [1, 10], technicalAlignment: [2, 10], leadership: [2, 5], educationCertifications: [0, 5] }));
-  assert.equal(score, 22);
-  assert.equal(getApplyRecommendation(score), "SKIP");
+test("does not cap a title or terminology mismatch", () => {
+  const result = analysis(
+    { onPaperMatch: 55, transferableFit: 84, interviewDefensibility: 81, careerUpside: 94 },
+    [{ requirement: "Eight years with a Product Manager title", category: "TITLE_OR_TERMINOLOGY", status: "NOT MET", fatal: true }],
+  );
+  assert.equal(hasFatalHardDisqualifier(result), false);
+  assert.equal(calculateJobFitScore(result), 79);
 });
 
-test("rejects a category score above its fixed maximum", () => {
-  assert.throws(() => calculateJobFitScore(analysis({ coreResponsibilities: [31, 30], requiredExperience: [0, 25], seniorityScope: [0, 15], domainExperience: [0, 10], technicalAlignment: [0, 10], leadership: [0, 5], educationCertifications: [0, 5] })), /Invalid coreResponsibilities/);
+test("rejects missing, fractional, or out-of-range component scores", () => {
+  assert.throws(() => calculateJobFitScore(analysis({ onPaperMatch: 101, transferableFit: 50, interviewDefensibility: 50, careerUpside: 50 })), /Invalid onPaperMatch/);
+  assert.throws(() => calculateJobFitScore(analysis({ onPaperMatch: 50.5, transferableFit: 50, interviewDefensibility: 50, careerUpside: 50 })), /Invalid onPaperMatch/);
+  assert.throws(() => calculateJobFitScore(analysis({ onPaperMatch: 50, transferableFit: 50, interviewDefensibility: 50 })), /Invalid careerUpside/);
 });
 
 test("recommendation thresholds are deterministic", () => {
+  assert.equal(getApplyRecommendation(95), "PRIORITY APPLY");
   assert.equal(getApplyRecommendation(85), "STRONG APPLY");
-  assert.equal(getApplyRecommendation(70), "APPLY");
-  assert.equal(getApplyRecommendation(55), "STRETCH APPLY");
-  assert.equal(getApplyRecommendation(54), "SKIP");
+  assert.equal(getApplyRecommendation(75), "APPLY");
+  assert.equal(getApplyRecommendation(65), "STRETCH APPLY");
+  assert.equal(getApplyRecommendation(55), "LOW-PRIORITY APPLY");
+  assert.equal(getApplyRecommendation(45), "SKIP");
 });

@@ -1,11 +1,11 @@
 # Codex Status
 
-Last updated: 2026-09-06
+Last updated: 2026-09-08
 
 ## Current State
 
 - Repository: `/Users/brianflieck/career-ops/bflieck-site`
-- Branch: `main`, synced with `origin/main` at `06ee00e` (`Keep tailoring potential above current ATS match`).
+- Branch: `main`, synced with `origin/main` at `c5b5d93` (`Support Oracle job postings`).
 - Production URL: `https://bflieck.com/`
 - The stylized dark portfolio remains the public index.
 - The password-protected editor route is `#resume-editor`; Shift-clicking the Brian Flieck brand opens it and always requests the password.
@@ -41,27 +41,28 @@ Last updated: 2026-09-06
 ## Two-Phase Resume Fixer
 
 - Phase 1 is an evidence-based Job Fit Analysis and never rewrites resume content.
-- `netlify/functions/analyze-job.js` now returns a strict structured fit assessment with seven capped weighted categories, matched/transferable/missing requirements, dealbreakers, compensation, three secondary scores, and tailoring potential.
-- `src/jobFit.js` calculates the total score and recommendation programmatically: 85+ Strong Apply, 70+ Apply, 55+ Stretch Apply, and below 55 Skip.
+- The current local update changes Phase 1 to four distinct model scores: On-Paper Match, Actual Transferable Fit, Interview Defensibility, and Career Upside. It also returns typed gaps, hard requirements, interview tests, ATS risk, and truthful tailoring potential.
+- `src/jobFit.js` calculates the Final Opportunity Score programmatically using 20% On-Paper Match, 40% Actual Transferable Fit, 25% Interview Defensibility, and 15% Career Upside. A fatal unmet hard requirement caps it at 49; a title/terminology mismatch cannot trigger the cap.
+- Recommendations are derived locally: 90+ Priority Apply, 80+ Strong Apply, 70+ Apply, 60+ Stretch Apply, 50+ Low-Priority Apply, and below 50 Skip.
 - Phase 2 runs only after the explicit Tailor My Resume action through `netlify/functions/tailor-resume.js`.
 - `netlify/functions/job-utils.js` contains the SSRF-safe URL validation and scraper shared by both phases, including a fallback to Oracle Recruiting's anonymous job-detail API for JavaScript-rendered Candidate Experience postings.
 - Both phases always receive the imported published master `src/resumeData.json`, never a prior local or tailored draft.
 - Tailored output is stored separately in browser key `bflieck-tailored-resume-draft`; accepting suggestions cannot overwrite the master resume.
 - Phase 1 results are saved as lightweight browser-only history under `bflieck-job-fit-history`; there is no server database.
-- `tests/jobFit.test.mjs` covers strong, stretch, poor, invalid-category, and recommendation-boundary cases; `tests/jobUtils.test.mjs` covers Oracle Candidate Experience URL recognition and API URL construction.
+- `tests/jobFit.test.mjs` covers weighted math, score validation, fatal caps, title-mismatch protection, and all recommendation bands; `tests/jobUtils.test.mjs` covers Oracle Candidate Experience URL recognition and API URL construction.
 
 ## Netlify and Deployment
 
 - Functions remain at `netlify/functions/analyze-job.js` and `netlify/functions/publish-resume.js`.
 - `netlify.toml` builds with `npm run build` and publishes `dist`.
 - `.github/workflows/netlify.yml` deploys pushes to `main` using GitHub secrets.
-- Latest successful production deployment: commit `06ee00e`, GitHub Actions run `34072158497`.
+- Latest successful production deployment: commit `c5b5d93`, GitHub Actions run `34073081352`.
 - The local Netlify CLI is not linked or logged in; deployment uses GitHub Actions.
 
 ## Validation
 
 - `npm run build` passes.
-- Production returns HTTP 200 and serves the bundle from commit `06ee00e`.
+- Production returns HTTP 200 and serves the bundle from commit `c5b5d93`. The four-score Phase 1 update is local and has not been deployed.
 - Live model calibration checks: GALE Creative Operations Manager scored 73 (Apply), Hasbro Creative Operations Specialist scored 59 (Stretch Apply), Spring Oak Registered Nurse scored 1 (Skip), a Workfront Administrator role scored 80 with low compensation/level mismatch flagged, and a technical Workfront consulting role scored 74 with implementation and certification gaps flagged.
 - Phase 2 returned a valid tailored resume with the original employer and accomplishment counts preserved.
 - Local preview normally runs at `http://127.0.0.1:5173/`.

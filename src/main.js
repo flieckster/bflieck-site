@@ -1,6 +1,6 @@
 import resumeData from "./resumeData.json";
 import "./styles.css";
-import { calculateJobFitScore, getApplyRecommendation, scoreCategories } from "./jobFit.js";
+import { calculateJobFitScore, getApplyRecommendation } from "./jobFit.js";
 
 const resumeTextUrl = new URL("../documents/Brian Flieck Resume.txt", import.meta.url).href;
 const localResumeKey = "bflieck-resume-draft";
@@ -927,7 +927,7 @@ const collectResumeChanges = (before, after) => {
 
 const renderSuggestionValue = (value, emptyLabel) => value === undefined ? `<em>${emptyLabel}</em>` : escapeHtml(String(value));
 
-const recommendationTone = (recommendation) => recommendation === "SKIP" ? "skip" : recommendation === "STRETCH APPLY" ? "stretch" : "apply";
+const recommendationTone = (recommendation) => recommendation === "SKIP" ? "skip" : recommendation.includes("STRETCH") || recommendation.includes("LOW-PRIORITY") ? "stretch" : "apply";
 
 const formatSalary = (job) => {
   if (job.salaryText) return job.salaryText;
@@ -944,13 +944,28 @@ const getJobHistory = () => {
 
 const saveJobHistory = (fit, tailored = false) => {
   const history = getJobHistory().filter((item) => item.url !== fit.url);
-  history.unshift({ url: fit.url, date: new Date().toISOString(), company: fit.analysis.job.company, title: fit.analysis.job.title, score: fit.score, recommendation: fit.recommendation, atsScore: fit.analysis.secondaryScores.atsMatch, potentialScore: fit.analysis.tailoringPotential.potentialScore, tailored });
+  history.unshift({ url: fit.url, date: new Date().toISOString(), company: fit.analysis.job.company, title: fit.analysis.job.title, score: fit.score, recommendation: fit.recommendation, atsScore: fit.analysis.onPaperMatch, realFit: fit.analysis.transferableFit, potentialScore: fit.analysis.potentialTailoredMatchMax, tailored });
   window.localStorage.setItem(jobHistoryKey, JSON.stringify(history.slice(0, 20)));
 };
 
 const renderRequirementDetails = (title, items, className = "") => `
   <details class="fit-detail ${className}"><summary>${escapeHtml(title)} <span>${items.length}</span></summary>
     ${items.length ? `<ul>${items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : `<p>None identified.</p>`}
+  </details>`;
+
+const renderHardRequirements = (items) => `
+  <details class="fit-detail dealbreakers"><summary>Hard Requirements <span>${items.length}</span></summary>
+    ${items.length ? `<div class="score-breakdown">${items.map((item) => `<article><div><strong>${escapeHtml(item.requirement)}</strong><span>${escapeHtml(item.status)}${item.fatal ? " · FATAL" : ""}</span></div><p>${escapeHtml(item.evidence)}</p></article>`).join("")}</div>` : `<p>None identified.</p>`}
+  </details>`;
+
+const renderGaps = (items) => `
+  <details class="fit-detail missing"><summary>Top Gaps <span>${items.length}</span></summary>
+    <div class="score-breakdown">${items.map((item) => `<article><div><strong>${escapeHtml(item.requirement)}</strong><span>${escapeHtml(item.type)} · ${escapeHtml(item.severity)}</span></div><p>${escapeHtml(item.whyItMatters)}</p><p>Tailoring ${item.tailoringCanImprove ? "can improve how this is presented" : "cannot resolve the underlying gap"}.</p></article>`).join("")}</div>
+  </details>`;
+
+const renderInterviewTest = (items) => `
+  <details class="fit-detail"><summary>Interview Test <span>${items.length}</span></summary>
+    <div class="score-breakdown">${items.map((item) => `<article><div><strong>${escapeHtml(item.question)}</strong><span>${item.defensible ? "DEFENSIBLE" : "WEAK EVIDENCE"}</span></div><p>${escapeHtml(item.explanation)}</p></article>`).join("")}</div>
   </details>`;
 
 const renderJobFitAnalysis = () => {
@@ -962,26 +977,29 @@ const renderJobFitAnalysis = () => {
       <div><p class="section-kicker">Phase 1 · Should I apply?</p><h2 id="fit-title">${escapeHtml(job.title || "Role not identified")}</h2><p>${escapeHtml(job.company || "Company not identified")} · ${escapeHtml(job.location || "Location not listed")} · ${escapeHtml(job.workArrangement || "Arrangement not listed")}</p></div>
       <div class="fit-compensation"><small>Compensation</small><strong>${escapeHtml(formatSalary(job))}</strong>${job.bonus ? `<span>Bonus: ${escapeHtml(job.bonus)}</span>` : ""}${job.equity ? `<span>Equity: ${escapeHtml(job.equity)}</span>` : ""}</div>
     </header>
-    <div class="fit-score-hero ${recommendationTone(recommendation)}"><p>Job Fit</p><strong>${score}<span>/100</span></strong><h3>${recommendation}</h3></div>
-    <p class="fit-summary">${escapeHtml(analysis.summary)}</p>
+    <div class="fit-perspectives fit-primary-perspectives">
+      <article><span>Resume Match</span><strong>${analysis.onPaperMatch}%</strong></article>
+      <article><span>Real Fit</span><strong>${analysis.transferableFit}%</strong></article>
+    </div>
+    <div class="fit-score-hero ${recommendationTone(recommendation)}"><p>Final Opportunity Score</p><strong>${score}<span>/100</span></strong><h3>${recommendation}</h3></div>
+    <p class="fit-summary">${escapeHtml(analysis.oneSentenceVerdict)}</p>
     <div class="fit-perspectives">
-      <article><span>Actual Experience Fit</span><strong>${score}%</strong></article>
-      <article><span>ATS Match</span><strong>${analysis.secondaryScores.atsMatch}%</strong></article>
-      <article><span>Recruiter Match</span><strong>${analysis.secondaryScores.recruiterMatch}%</strong></article>
-      <article><span>Hiring Manager Fit</span><strong>${analysis.secondaryScores.hiringManagerFit}%</strong></article>
+      <article><span>On-Paper Match</span><strong>${analysis.onPaperMatch}%</strong></article>
+      <article><span>Actual Transferable Fit</span><strong>${analysis.transferableFit}%</strong></article>
+      <article><span>Interview Defensibility</span><strong>${analysis.interviewDefensibility}%</strong></article>
+      <article><span>Career Upside</span><strong>${analysis.careerUpside}%</strong></article>
     </div>
     <div class="fit-verdict-grid">
-      <article><small>Biggest Strength</small><p>${escapeHtml(analysis.biggestStrength)}</p></article>
-      <article><small>Biggest Gap</small><p>${escapeHtml(analysis.biggestGap)}</p></article>
-      <article><small>Interview Odds</small><p>${escapeHtml(analysis.interviewOdds)}</p></article>
-      <article class="fit-potential"><small>Potential Tailored Presentation</small><strong>${analysis.tailoringPotential.potentialScore}/100</strong><p>${escapeHtml(analysis.tailoringPotential.explanation)}</p></article>
+      <article><small>Critical Distinction</small><p>${escapeHtml(analysis.criticalDistinction)}</p></article>
+      <article><small>ATS Risk</small><p><strong>${escapeHtml(analysis.atsRisk)}</strong> · ${escapeHtml(analysis.atsExplanation)}</p></article>
+      <article><small>Final Decision</small><p>${escapeHtml(analysis.finalExplanation)}</p></article>
+      <article class="fit-potential"><small>Tailoring Potential · ${escapeHtml(analysis.tailoringPotential)}</small><strong>${analysis.potentialTailoredMatchMin}–${analysis.potentialTailoredMatchMax}%</strong><p>Potential truthful on-paper match after tailoring; underlying experience does not change.</p></article>
     </div>
     <div class="fit-details">
-      ${renderRequirementDetails("Matched Requirements", analysis.matchedRequirements, "matched")}
-      ${renderRequirementDetails("Transferable Requirements", analysis.transferableRequirements, "transferable")}
-      ${renderRequirementDetails("Missing Requirements", analysis.missingRequirements, "missing")}
-      ${renderRequirementDetails("Potential Dealbreakers", analysis.dealbreakers, "dealbreakers")}
-      <details class="fit-detail"><summary>Detailed Score Breakdown <span>7</span></summary><div class="score-breakdown">${scoreCategories.map(([key, label]) => { const item = analysis.scores[key]; return `<article><div><strong>${escapeHtml(label)}</strong><span>${item.score}/${item.max}</span></div><p>${escapeHtml(item.reason)}</p>${item.evidence.length ? `<ul>${item.evidence.map((evidence) => `<li>${escapeHtml(evidence)}</li>`).join("")}</ul>` : ""}</article>`; }).join("")}</div></details>
+      ${renderRequirementDetails("Top Matches", analysis.topMatches, "matched")}
+      ${renderGaps(analysis.gaps)}
+      ${renderHardRequirements(analysis.hardRequirements)}
+      ${renderInterviewTest(analysis.interviewTest)}
       <details class="fit-detail"><summary>Compensation / Level Sanity Check</summary><p>${escapeHtml(job.levelSanityCheck)}</p>${job.compensationNotes ? `<p>${escapeHtml(job.compensationNotes)}</p>` : ""}</details>
     </div>
     <div class="fit-actions"><button class="button" data-action="tailor-resume" type="button">Tailor My Resume</button><button class="button ghost" data-action="skip-job" type="button">Skip This Job</button></div>
@@ -1281,7 +1299,10 @@ const analyzeJob = async () => {
     if (!response.ok) throw new Error(result.error || "Analysis failed.");
     const score = calculateJobFitScore(result.analysis);
     const recommendation = getApplyRecommendation(score);
-    result.analysis.tailoringPotential.potentialScore = Math.max(result.analysis.secondaryScores.atsMatch, result.analysis.tailoringPotential.potentialScore);
+    result.analysis.potentialTailoredMatchMin = Math.max(result.analysis.onPaperMatch, result.analysis.potentialTailoredMatchMin);
+    result.analysis.potentialTailoredMatchMax = Math.max(result.analysis.potentialTailoredMatchMin, result.analysis.potentialTailoredMatchMax);
+    result.analysis.finalOpportunityScore = score;
+    result.analysis.recommendation = recommendation;
     jobFit = { url: result.jobUrl || url, analysis: result.analysis, score, recommendation };
     jobAnalysis = null;
     saveJobHistory(jobFit);

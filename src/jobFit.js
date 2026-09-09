@@ -1,22 +1,32 @@
-export const scoreCategories = [
-  ["coreResponsibilities", "Core Responsibilities", 30],
-  ["requiredExperience", "Required Experience / Skills", 25],
-  ["seniorityScope", "Seniority & Scope", 15],
-  ["domainExperience", "Domain / Industry", 10],
-  ["technicalAlignment", "Technical / Tools", 10],
-  ["leadership", "Leadership / Stakeholders", 5],
-  ["educationCertifications", "Education / Certifications", 5],
-];
+const scoreFields = ["onPaperMatch", "transferableFit", "interviewDefensibility", "careerUpside"];
 
-export const calculateJobFitScore = (analysis) => scoreCategories.reduce((total, [key, , expectedMax]) => {
-  const category = analysis?.scores?.[key];
-  if (!category || !Number.isInteger(category.score) || category.max !== expectedMax || category.score < 0 || category.score > expectedMax) {
-    throw new Error(`Invalid ${key} score.`);
-  }
-  return total + category.score;
-}, 0);
+const validateScore = (value, label) => {
+  if (!Number.isInteger(value) || value < 0 || value > 100) throw new Error(`Invalid ${label} score.`);
+  return value;
+};
+
+export const hasFatalHardDisqualifier = (analysis) => (analysis?.hardRequirements || []).some((requirement) =>
+  requirement.fatal === true
+  && requirement.status === "NOT MET"
+  && requirement.category !== "TITLE_OR_TERMINOLOGY");
+
+export const calculateJobFitScore = (analysis) => {
+  scoreFields.forEach((key) => validateScore(analysis?.[key], key));
+  const weightedScore = Math.round(
+    (analysis.onPaperMatch * 0.20)
+    + (analysis.transferableFit * 0.40)
+    + (analysis.interviewDefensibility * 0.25)
+    + (analysis.careerUpside * 0.15),
+  );
+  return hasFatalHardDisqualifier(analysis) ? Math.min(weightedScore, 49) : weightedScore;
+};
 
 export const getApplyRecommendation = (score) => {
-  if (!Number.isInteger(score) || score < 0 || score > 100) throw new Error("Invalid job fit score.");
-  return score >= 85 ? "STRONG APPLY" : score >= 70 ? "APPLY" : score >= 55 ? "STRETCH APPLY" : "SKIP";
+  validateScore(score, "final opportunity");
+  if (score >= 90) return "PRIORITY APPLY";
+  if (score >= 80) return "STRONG APPLY";
+  if (score >= 70) return "APPLY";
+  if (score >= 60) return "STRETCH APPLY";
+  if (score >= 50) return "LOW-PRIORITY APPLY";
+  return "SKIP";
 };
