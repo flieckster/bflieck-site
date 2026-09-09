@@ -1853,6 +1853,11 @@ nav {
 .suggestion-card-header > div { display: grid; gap: 5px; }
 .suggestion-card-header small { color: var(--soft-ink); font-size: 9px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
 .suggestion-card-header strong { color: var(--purple-hot); font-size: 13px; letter-spacing: .04em; }
+.evidence-badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.evidence-badges b { padding: 4px 7px; border: 1px solid var(--line); color: var(--soft-ink); font-size: 9px; letter-spacing: .06em; text-transform: uppercase; }
+.evidence-badge.low { border-color: #57c891; color: #7be1ad; }
+.evidence-badge.medium { border-color: #e2b95f; color: #f1cd79; }
+.evidence-badge.high { border-color: #ef6b73; color: #ff8790; }
 .suggestion-toggle { position: relative; display: block; flex: 0 0 auto; margin: 0 !important; cursor: pointer; }
 .suggestion-toggle input { position: absolute; opacity: 0; pointer-events: none; }
 .suggestion-toggle span { display: block; min-width: 145px; padding: 9px 12px; border: 1px solid var(--purple-hot); color: var(--ink); font-size: 11px; font-weight: 900; text-align: center; text-transform: uppercase; }
@@ -1866,6 +1871,13 @@ nav {
 .suggestion-comparison > span:last-child { border-left: 3px solid #6fd5a7; background: rgba(111, 213, 167, .08); }
 .suggestion-comparison small { color: var(--soft-ink); font-size: 10px; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; }
 .suggestion-comparison em { color: var(--soft-ink); }
+.suggestion-evidence { margin: 0; padding: 0 14px 14px; color: var(--soft-ink); font-size: 11px; line-height: 1.5; }
+.unresolved-gaps, .do-not-add { margin: 14px 0; padding: 16px; border: 1px solid rgba(226, 185, 95, .48); background: rgba(226, 185, 95, .06); }
+.unresolved-gaps h4 { margin: 0 0 10px; color: #f1cd79; }
+.unresolved-gaps li, .do-not-add li { color: var(--soft-ink); }
+.do-not-add { border-color: rgba(239, 107, 115, .42); }
+.do-not-add summary { color: #ff8790; font-weight: 800; cursor: pointer; }
+.do-not-add li { display: grid; gap: 3px; margin-top: 9px; }
 .no-suggestions { padding: 16px; border: 1px solid var(--line); }
 .job-analysis-note { display: inline-block; margin: 12px 0 0 12px; font-size: 12px; }
 

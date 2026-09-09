@@ -904,26 +904,23 @@ const suggestionLabel = (path, resume) => {
   return path;
 };
 
-const collectResumeChanges = (before, after) => {
-  const changes = [];
-  const walk = (oldValue, newValue, path) => {
-    if (Array.isArray(oldValue) || Array.isArray(newValue)) {
-      const oldItems = Array.isArray(oldValue) ? oldValue : [];
-      const newItems = Array.isArray(newValue) ? newValue : [];
-      for (let index = 0; index < Math.max(oldItems.length, newItems.length); index += 1) walk(oldItems[index], newItems[index], `${path}.${index}`);
-      return;
-    }
-    if ((oldValue && typeof oldValue === "object") || (newValue && typeof newValue === "object")) {
-      const keys = new Set([...Object.keys(oldValue || {}), ...Object.keys(newValue || {})]);
-      keys.forEach((key) => walk(oldValue?.[key], newValue?.[key], path ? `${path}.${key}` : key));
-      return;
-    }
-    if (oldValue !== newValue) changes.push({ id: `change-${changes.length}`, path, before: oldValue, after: newValue, label: suggestionLabel(path, beforeRoot) });
-  };
-  const beforeRoot = before;
-  Object.keys(after).forEach((key) => walk(before[key], after[key], key));
-  return changes;
-};
+const collectEvidenceGatedChanges = (resume, edits) => edits.map((edit, index) => ({
+  id: `change-${index}`,
+  path: edit.resumePath,
+  before: edit.originalText,
+  after: edit.suggestedText,
+  label: suggestionLabel(edit.resumePath, resume),
+  ...edit,
+}));
+
+const evidenceLabel = (status) => ({
+  DIRECTLY_SUPPORTED: "Directly supported",
+  SUPPORTED_BY_CROSS_RESUME_EVIDENCE: "Supported elsewhere in resume",
+  NEEDS_BRIAN_CONFIRMATION: "Needs your confirmation",
+  UNSUPPORTED: "Unsupported",
+}[status] || status);
+
+const editTypeLabel = (type) => type.replaceAll("_", " ");
 
 const renderSuggestionValue = (value, emptyLabel) => value === undefined ? `<em>${emptyLabel}</em>` : escapeHtml(String(value));
 
@@ -1018,8 +1015,8 @@ const renderJobSuggestions = () => {
   const changes = jobAnalysis.changes || [];
   return `
     <div class="job-analysis-results">
-      <h3>AI Review · ${changes.length} proposed ${changes.length === 1 ? "change" : "changes"}</h3>
-      <p>${escapeHtml(jobAnalysis.result.summary)}</p>
+      <h3>AI Review · ${changes.length} evidence-gated ${changes.length === 1 ? "change" : "changes"}</h3>
+      <p>${escapeHtml(jobAnalysis.result.tailoringSummary)}</p>
       <ul class="keyword-list">${jobAnalysis.result.keywords.map((keyword) => `<li>${escapeHtml(keyword)}</li>`).join("")}</ul>
       <p class="job-analysis-note">Proposals are highlighted inline in the resume preview. Select a highlight to compare, accept, reject, or edit it.</p>
       <div class="suggestion-list">
@@ -1029,6 +1026,7 @@ const renderJobSuggestions = () => {
               <div>
                 <small>Where this updates</small>
                 <strong>${escapeHtml(change.label)}</strong>
+                <span class="evidence-badges"><b class="evidence-badge ${change.riskLevel.toLowerCase()}">${escapeHtml(change.editType === "NEEDS_BRIAN_CONFIRMATION" ? "NEEDS YOUR CONFIRMATION" : editTypeLabel(change.editType))}</b><b>Evidence: ${escapeHtml(evidenceLabel(change.evidenceStatus))}</b></span>
               </div>
               <label class="suggestion-toggle">
                 <input type="checkbox" name="job-suggestion" value="${change.id}">
@@ -1040,9 +1038,14 @@ const renderJobSuggestions = () => {
                 <span><small>Remove / Current</small>${renderSuggestionValue(change.before, "Nothing currently here")}</span>
                 <span><small>Add / Suggested</small>${renderSuggestionValue(change.after, "Remove this content")}</span>
               </span>
+              <p class="suggestion-evidence">${escapeHtml(change.evidenceReason)} · Target: ${escapeHtml(change.targetRequirement)} · Expected impact: ${escapeHtml(change.expectedImpact)}</p>
             </div>
           </article>`).join("") : `<p class="no-suggestions">The analysis found relevant keywords, but it did not recommend changing the résumé wording.</p>`}
       </div>
+      ${jobAnalysis.result.unresolvedGaps.length ? `<div class="unresolved-gaps"><h4>Unresolved Gaps</h4><ul>${jobAnalysis.result.unresolvedGaps.map((gap) => `<li>${escapeHtml(gap)}</li>`).join("")}</ul></div>` : ""}
+      ${jobAnalysis.result.doNotAdd.length ? `<details class="do-not-add"><summary>Do Not Add (${jobAnalysis.result.doNotAdd.length})</summary><ul>${jobAnalysis.result.doNotAdd.map((item) => `<li><strong>${escapeHtml(item.claim)}</strong><span>${escapeHtml(item.reason)}</span></li>`).join("")}</ul></details>` : ""}
+      <p class="job-analysis-note"><strong>Expected Resume Match:</strong> ${jobAnalysis.result.currentResumeMatch}% now · ${jobAnalysis.result.estimatedTailoredMatchMin}–${jobAnalysis.result.estimatedTailoredMatchMax}% after truthful tailoring.</p>
+      <p class="job-analysis-note">${escapeHtml(jobAnalysis.result.finalTailoringPrinciple)}</p>
       <p class="job-analysis-note">Your master resume and browser draft remain unchanged until you accept a proposal. Publishing is still a separate action.</p>
     </div>`;
 };
@@ -1331,7 +1334,7 @@ const tailorResume = async () => {
     if (!response.ok) throw new Error(result.error || "Tailoring failed.");
     tailoredResumeDraft = structuredClone(resumeData);
     saveTailoredDraft();
-    jobAnalysis = { url: jobFit.url, result, changes: collectResumeChanges(resumeData, result.tailoredResume) };
+    jobAnalysis = { url: jobFit.url, result, changes: collectEvidenceGatedChanges(resumeData, result.edits) };
     saveJobHistory(jobFit, true);
     document.querySelector("#app").innerHTML = renderResumeEditor();
     bindEditor();
@@ -1367,6 +1370,8 @@ const applyJobDraft = () => {
     document.querySelector(".job-analysis-status").textContent = "Select at least one suggested change.";
     return;
   }
+  const confirmationCount = chosen.filter((change) => !change.autoIncludeEligible).length;
+  if (confirmationCount && !window.confirm(`${confirmationCount} selected ${confirmationCount === 1 ? "change needs" : "changes need"} your confirmation because the master resume does not fully prove the claim. Include ${confirmationCount === 1 ? "it" : "them"} anyway?`)) return;
   syncResumeFromForm();
   const nextResume = structuredClone(activeResume);
   const setChange = ({ path, after }) => {
@@ -1412,6 +1417,7 @@ const resolveReviewChange = (path, action) => {
   const change = getReviewChange(path);
   if (!change) return;
   if (action === "accept") {
+    if (!change.autoIncludeEligible && !window.confirm("The master resume does not fully prove this claim. Confirm that it is accurate before including it.")) return;
     applyReviewValue(path, change.after);
     if (tailoredResumeDraft) saveTailoredDraft(); else saveDraft();
   }
@@ -1425,7 +1431,7 @@ const showReviewBubble = (target) => {
   if (!change || !bubble) return;
   bubble.hidden = false;
   bubble.dataset.path = change.path;
-  bubble.innerHTML = `<p class="review-label">${escapeHtml(change.label)}</p><div><small>Before</small><p>${renderSuggestionValue(change.before, "Nothing")}</p></div><div><small>After</small><p>${renderSuggestionValue(change.after, "Remove")}</p></div><div class="review-actions"><button type="button" data-review-action="accept">Accept</button><button type="button" data-review-action="reject">Reject</button><button type="button" data-review-action="edit">Edit</button></div>`;
+  bubble.innerHTML = `<p class="review-label">${escapeHtml(change.label)}</p><p class="review-evidence"><strong>${escapeHtml(editTypeLabel(change.editType))}</strong> · Evidence: ${escapeHtml(evidenceLabel(change.evidenceStatus))}</p><div><small>Before</small><p>${renderSuggestionValue(change.before, "Nothing")}</p></div><div><small>After</small><p>${renderSuggestionValue(change.after, "Remove")}</p></div><div class="review-actions"><button type="button" data-review-action="accept">Accept</button><button type="button" data-review-action="reject">Reject</button><button type="button" data-review-action="edit">Edit</button></div>`;
   const rect = target.getBoundingClientRect();
   const bubbleWidth = Math.min(380, window.innerWidth - 24);
   bubble.style.width = `${bubbleWidth}px`;
