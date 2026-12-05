@@ -1,4 +1,5 @@
 import resumeData from "./resumeData.json";
+import { renderPortfolio, bindPortfolio } from "./portfolio.js";
 import "./styles.css";
 import { calculateJobFitScore, getApplyRecommendation } from "./jobFit.js";
 
@@ -875,7 +876,7 @@ const renderPdfResumeDocument = (resume, reviewMode = false) => {
 const renderPrintResume = () => `
   <main class="print-shell">
     <div class="print-actions">
-      <a class="button ghost" href="#resume-editor">Back to Editor</a>
+      <a class="button ghost" href="#/">Back to portfolio</a>
       <button class="button" data-action="print-resume" type="button">Print / Save PDF</button>
       <button class="button ghost" data-action="download-txt" type="button">Download TXT</button>
     </div>
@@ -1517,6 +1518,8 @@ const render = () => {
   const project = projectGroups.find((item) => item.slug === projectSlug);
   const route = window.location.hash.replace("#", "");
 
+  document.body.classList.toggle("portfolio-view", !project && route !== "resume-editor" && route !== "resume-print");
+
   if (route === "resume-editor") {
     if (!unlockResumeEditor()) return;
 
@@ -1535,13 +1538,14 @@ const render = () => {
     return;
   }
 
-  document.querySelector("#app").innerHTML = project ? renderProject(project) : renderHome();
+  document.querySelector("#app").innerHTML = project ? renderProject(project) : renderPortfolio();
+  if (!project) bindPortfolio();
   bindHiddenEditorTrigger();
 
   if (project) {
     window.scrollTo(0, 0);
   } else if (window.location.hash && window.location.hash !== "#/") {
-    document.querySelector(window.location.hash)?.scrollIntoView();
+    document.getElementById(window.location.hash.slice(1))?.scrollIntoView();
   }
 };
 
